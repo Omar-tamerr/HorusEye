@@ -25,7 +25,7 @@ SEV_COLOR = {"CRITICAL": "bold red", "HIGH": "bold yellow", "MEDIUM": "yellow",
 SEV_HEX = {"CRITICAL": "#ff4444", "HIGH": "#ff8800", "MEDIUM": "#ffcc00",
            "LOW": "#88cc00", "INFO": "#888888"}
 SEV_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
-TOOL = "HorusEye v2.5"
+TOOL = "HorusEye v2.6"
 
 
 class ReportGenerator:
@@ -42,6 +42,8 @@ class ReportGenerator:
         self.retest = None            # comparison with a --diff baseline, when given
         self.quick_wins = []          # Critical/High findings that are a Low-effort fix, ranked
         self.status_summary = None    # remediation status merged from --status
+        self.cracked = None           # roastable accounts that lead to the targets
+        self.history = []             # exposure per collection (--history)
         # Timestamp is injectable so reports are byte-reproducible for the same
         # input + config (e.g. CI sets SOURCE_DATE_EPOCH). Defaults to now.
         self.generated_at = generated_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -102,7 +104,8 @@ class ReportGenerator:
                        f'<tr><th>Technique</th><th>Name</th><th>Max severity</th>'
                        f'<th>Findings</th></tr>{mitre_rows}</table>') if mitre_rows else ""
 
-        paths_block = self._html_quick_wins() + self._html_exposure() + self._html_paths()
+        paths_block = (self._html_quick_wins() + self._html_exposure() + self._html_cracked()
+                       + self._html_history() + self._html_paths())
 
         cards = ""
         for f in sorted(self.findings, key=lambda x: SEV_ORDER.index((x.get("severity") or "INFO").upper())):
@@ -304,6 +307,12 @@ class ReportGenerator:
     def _users(n: int) -> str:
         return f"{n:,} user{'s' if n != 1 else ''}"
 
+    @staticmethod
+    def _effort_badge(c: dict) -> str:
+        e = c.get("effort")
+        return (f' <span class="eff eff-{e}" title="{html.escape(c.get("effort_reason", ""))}">effort {e}</span>'
+                if e else "")
+
     def _html_exposure(self) -> str:
         x = self.exposure
         if not x or not x.get("computed"):
@@ -320,7 +329,7 @@ class ReportGenerator:
         if plan:
             k = len(plan["changes"])
             rows = "".join(
-                f'<tr><td>{i}</td><td>{esc(c["fix"])}<br><span class="meta">{esc(c["effect"])}</span></td>'
+                f'<tr><td>{i}</td><td>{esc(c["fix"])}{self._effort_badge(c)}<br><span class="meta">{esc(c["effect"])}</span></td>'
                 f'<td class="left">{self._users(c["users_after"])} left</td></tr>'
                 for i, c in enumerate(plan["changes"], 1))
             out.append(f'<p><b>Fewest changes to reach 0%</b> <span class="meta">({k} change'
@@ -336,6 +345,62 @@ class ReportGenerator:
         out.append('<p class="meta">Counts enabled users, not Tier-0 accounts. Not modeled: '
                    + esc("; ".join(x.get("not_modeled") or [])) + '.</p>')
         return "".join(out)
+
+    # ── If cracked, and exposure over time ──────────────────────────────────
+    def _crack_rows(self) -> list:
+        """(account, where it leads, facts, fix) for accounts that reach the targets."""
+        rows = []
+        for a in (self.cracked or {}).get("accounts") or []:
+            if not a["reaches_target"]:
+                continue
+            where = "Tier-0 itself" if a["tier0"] else f"{a['hops']} step{'s' if a['hops'] != 1 else ''} away"
+            rows.append((a["account"], where + (", still open after the plan" if a["after_plan"] else ""),
+                         ", ".join(a["facts"]), a["fix"]))
+        return rows
+
+    _CRACK_NOTE = ("Not counted as exposure: the directory doesn't say whether a password is weak.")
+
+    def _html_cracked(self) -> str:
+        from horuseye.core.crack import summary
+        if not self.cracked or not self.cracked.get("roastable"):
+            return ""
+        esc, rows = html.escape, self._crack_rows()
+        table = ("<table><tr><th>Account</th><th>Where it leads</th><th>Facts</th><th>Fix</th></tr>"
+                 + "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in r) + "</tr>" for r in rows[:50])
+                 + "</table>") if rows else ""
+        return (f"<h2>If Cracked</h2><p>{esc(summary(self.cracked))}</p>{table}"
+                f'<p class="meta">{esc(self._CRACK_NOTE)}</p>')
+
+    def _md_cracked(self) -> list:
+        from horuseye.core.crack import summary
+        if not self.cracked or not self.cracked.get("roastable"):
+            return []
+        out, rows = ["## If Cracked", "", summary(self.cracked), ""], self._crack_rows()
+        if rows:
+            out += ["| Account | Where it leads | Facts | Fix |", "|---|---|---|---|"]
+            out += ["| " + " | ".join(str(c).replace("|", "\\|") for c in r) + " |" for r in rows[:50]] + [""]
+        return out + [f"*{self._CRACK_NOTE}*", ""]
+
+    def _html_history(self) -> str:
+        from horuseye.core.history import trend
+        if not self.history:
+            return ""
+        rows = "".join(f'<tr><td>{r["date"]}</td><td>{r["users_exposed"]:,} of {r["users_total"]:,}</td>'
+                       f'<td>{r["percent"]:g}%</td><td>{r["critical"]}</td><td>{r["high"]}</td>'
+                       f'<td>{r["crackable"]}</td></tr>' for r in self.history)
+        return (f"<h2>Exposure Over Time</h2><p>{html.escape(trend(self.history))}</p><table><tr>"
+                f"<th>Collected</th><th>Exposed users</th><th>%</th><th>Critical</th><th>High</th>"
+                f"<th>One password away</th></tr>{rows}</table>")
+
+    def _md_history(self) -> list:
+        from horuseye.core.history import trend
+        if not self.history:
+            return []
+        return (["## Exposure Over Time", "", trend(self.history), "",
+                 "| Collected | Exposed users | % | Critical | High | One password away |",
+                 "|---|---|---|---|---|---|"]
+                + [f"| {r['date']} | {r['users_exposed']:,} of {r['users_total']:,} | {r['percent']:g}% | "
+                   f"{r['critical']} | {r['high']} | {r['crackable']} |" for r in self.history] + [""])
 
     def _md_quick_wins(self) -> list:
         if not self.findings or "effort" not in self.findings[0]:
@@ -367,8 +432,8 @@ class ReportGenerator:
         if plan:
             k = len(plan["changes"])
             out += [f"### Fewest changes to reach 0% ({k} change{'s' if k != 1 else ''}, made together)", "",
-                    "| # | Change | Exposed after |", "|---|---|---|"]
-            out += [f"| {i} | {c['fix']} | {self._users(c['users_after'])} |"
+                    "| # | Change | Effort | Exposed after |", "|---|---|---|---|"]
+            out += [f"| {i} | {c['fix']} | {c.get('effort', '')} | {self._users(c['users_after'])} |"
                     for i, c in enumerate(plan["changes"], 1)]
             out.append("")
         elif x.get("plan_note") and x["users_exposed"]:
@@ -414,7 +479,7 @@ class ReportGenerator:
         page = build_explorer(self.findings, self.attack_paths, self.remediation,
                               self.domain_data, self.generated_at,
                               plans=self.remediation_plans, keep=self.keep,
-                              exposure=self.exposure)
+                              exposure=self.exposure, cracked=self.cracked, history=self.history)
         Path(filepath).write_text(page, encoding="utf-8")
         self._p(f"[green]🧭 Explorer → {filepath}[/green]")
 
@@ -432,6 +497,8 @@ class ReportGenerator:
 
         out += self._md_quick_wins()
         out += self._md_exposure()
+        out += self._md_cracked()
+        out += self._md_history()
 
         if self.attack_paths:
             out += ["## Attack Paths to Domain Admin", ""]
@@ -554,6 +621,8 @@ class ReportGenerator:
             "remediation_plans": self.remediation_plans,
             "keep": self.keep,
             "exposure": self.exposure,
+            "if_cracked": self.cracked,
+            "history": self.history,
             "quick_wins": [f.get("id") for f in self.quick_wins],
             "status": self.status_summary,
             "findings": self.findings,

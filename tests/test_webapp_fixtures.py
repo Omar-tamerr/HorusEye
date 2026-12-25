@@ -270,7 +270,8 @@ def test_cli_reports_conditional_routes_separately(tmp_path):
     out = tmp_path / "r.json"
     run = _cli("--webapps", str(UNCONFIRMED), "--json", str(out))
     assert run.returncode == 0, run.stdout + run.stderr
-    assert "Conditional routes" in run.stdout and "not assessed" in run.stdout
+    text = " ".join(run.stdout.split())
+    assert "Conditional routes" in text and "not assessed" in text
     report = _load(out)
     assert report["attack_paths"] == []
     assert report["conditional_paths"][0]["label"] == f"Hypothetical: if {ACCOUNT} is compromised"
@@ -280,4 +281,5 @@ def test_cli_rejects_an_invalid_import_with_exit_1(tmp_path):
     bad = _variant(tmp_path, CONFIRMED, _set("exec-1", "triggered_by", "req-9"))
     run = _cli("--webapps", str(bad))
     assert run.returncode == 1
-    assert "not evidence in this app" in run.stdout + run.stderr
+    # The console wraps at 80 columns, wherever the temp path puts the break.
+    assert "not evidence in this app" in " ".join((run.stdout + run.stderr).split())

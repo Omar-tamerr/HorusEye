@@ -45,6 +45,8 @@ def parse_all_sources(args, console, animated_task):
             domain_data[k].extend(d.get(k, []))
         domain_data["spns"].extend(d.get("spns", []))
         domain_data["asrep_users"].extend(d.get("asrep_users", []))
+        domain_data["domain_sid"] = (d.get("domain_sids") or {}).get(
+            str(domain_data.get("domain") or "").upper(), "")
         domain_data["raw_sources"].append("bloodhound")
         console.print(
             f"  [dim]└─ {len(d.get('users', []))} users, "

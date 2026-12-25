@@ -11,7 +11,8 @@ changes, MINOR for backward-compatible features, PATCH for fixes.
    the collaboration `PROTOCOL_VERSION` unless the wire protocol changed.
 4. **CHANGELOG** — add a dated section under the new version; move items out of
    "Unreleased"; add the release link at the bottom.
-5. **README** — update "What's New", the test count, and any new flags.
+5. **Docs**: keep the README short. Put new flags in `docs/usage.md`, new
+   analysis in `docs/analysis.md`, and the test count in `docs/ARCHITECTURE.md`.
 6. **JSON schema** — if the report JSON changed shape, bump `schema`
    (`horuseye.report/N`) and confirm `diff.load_previous` still reads the old
    version (back-compat test).

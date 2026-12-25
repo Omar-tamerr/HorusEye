@@ -102,6 +102,10 @@ def triage(findings: List[Dict], domain_data: Dict, graph, exposure: Optional[Di
     goal = ", ".join((exposure or {}).get("targets") or ["Tier-0"])
     kept = graph.parse_keep(keep)
 
+    rate_changes(((exposure or {}).get("plan") or {}).get("changes"), ctx)
+    rate_changes((exposure or {}).get("top_fixes"), ctx)
+    goals = graph.goal_nodes(targets)
+
     linked = {f["id"]: linked_edges(f, graph) for f in findings if f.get("id")}
     counts = graph.cut_off_counts({fid: {graph.edge_key(e) for e in es}
                                    for fid, es in linked.items()}, targets=targets)
@@ -120,8 +124,12 @@ def triage(findings: List[Dict], domain_data: Dict, graph, exposure: Optional[Di
                                        "users_exposed": (exposure or {}).get("users_exposed", 0)})
         imp["relationships"] = len(edges)
         if not edges and f.get("type") in _ACCOUNT_TYPES and f.get("affected"):
-            paths = graph.shortest_paths(owned=[f["affected"]], targets=targets, max_paths=1)
-            imp["account_reaches_target"] = bool(paths)
+            is_target = norm(f["affected"]) in goals or (
+                not targets and graph.idx.is_tier0_target(f["affected"]))
+            paths = [] if is_target else graph.shortest_paths(
+                owned=[f["affected"]], targets=targets, max_paths=1)
+            imp["account_is_target"] = is_target
+            imp["account_reaches_target"] = is_target or bool(paths)
             imp["account_hops"] = len(paths[0]) if paths else None
         f["impact"] = imp
         f["why_critical"] = _why(f, imp, goal)
@@ -187,6 +195,8 @@ def _why(f: Dict, imp: Dict, goal: str) -> str:
     if imp.get("relationships"):
         return f"Not on any current route to {goal}; fix it so it can't become one."
     acct = str(f.get("affected", "")).split("@")[0]
+    if imp.get("account_is_target"):
+        return f"{acct} is itself {goal}: whoever takes it over is already there."
     if imp.get("account_reaches_target"):
         hops = imp.get("account_hops")
         return f"If {acct} is compromised, it reaches {goal} in {hops} step{'s' if hops != 1 else ''}."

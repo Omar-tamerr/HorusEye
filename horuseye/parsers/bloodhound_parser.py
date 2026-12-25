@@ -42,6 +42,8 @@ class BloodHoundParser:
         "trustedtoauth": ["trustedtoauth", "trustedToAuth"],
         "pwdneverexpires": ["pwdneverexpires", "passwordNeverExpires"],
         "blocksinheritance": ["blocksinheritance", "blocksInheritance"],
+        "pwdlastset":    ["pwdlastset", "pwdLastSet"],
+        "enctypes":      ["supportedencryptiontypes", "supportedEncryptionTypes"],
     }
 
     def __init__(self, path: str):
@@ -64,6 +66,7 @@ class BloodHoundParser:
             "rbcd":               [],   # {principal, computer} — AllowedToAct (RBCD)
             "sid_history":        [],   # {principal, target} — HasSIDHistory
             "containers":         [],   # domains / OUs / containers: GPO links + children
+            "domain_sids":        {},   # domain name -> SID
         }
 
         raw_objects: List[tuple] = []
@@ -103,6 +106,9 @@ class BloodHoundParser:
                     "unconstrained_delegation": self._bool(self._prop(obj, "unconstrained")),
                     "pwdneverexpires": self._bool(self._prop(obj, "pwdneverexpires")),
                     "sid":             self._objectid(obj),
+                    "pwdlastset":      self._prop(obj, "pwdlastset"),
+                    "supportedencryptiontypes": self._prop(obj, "enctypes"),
+                    "gmsa":            self._bool(self._prop(obj, "gmsa")) or self._bool(self._prop(obj, "msa")),
                     "source":          "bloodhound",
                 }
                 if entry["name"] not in seen_names:
@@ -125,6 +131,7 @@ class BloodHoundParser:
                     "domain":     self._prop(obj, "domain") or props.get("domain", ""),
                     "admincount": self._bool(self._prop(obj, "admincount")),
                     "members":    self._member_names(obj, sid_to_name),
+                    "sid":        self._objectid(obj),
                 })
 
             elif kind == "computers":
@@ -134,6 +141,7 @@ class BloodHoundParser:
                     "enabled":         self._bool(self._prop(obj, "enabled"), default=True),
                     "unconstrained_delegation": self._bool(self._prop(obj, "unconstrained")),
                     "trustedtoauth":   self._bool(self._prop(obj, "trustedtoauth")),
+                    "sid":             self._objectid(obj),
                 })
 
                 # ── Sessions attached to this computer ───────────────────
@@ -176,6 +184,7 @@ class BloodHoundParser:
                         })
 
             elif kind == "domains":
+                result["domain_sids"][str(name).upper()] = self._objectid(obj)
                 for trust in obj.get("Trusts", []) or []:
                     result["trusts"].append({
                         "target_domain": trust.get("TargetDomainName", ""),

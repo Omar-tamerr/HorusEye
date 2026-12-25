@@ -76,4 +76,98 @@ means producing this shape; adding a detection means reading it.
 - **New graph edge:** add it in `graph.py._build` with a trust tier and a command
   in `_command`.
 
+## Project Structure
+
+HorusEye is a single installable package. The feature areas map directly to the
+attack lifecycle, so the code reads the way an engagement runs:
+
+```
+horuseye/
+├── cli.py            # argument parsing + orchestration (entry point)
+├── parsers/          # ingest BloodHound, ldapdomaindump, CME, NetExec, Certipy
+├── core/             # the analysis brain:
+│   ├── attack_detector.py   # the 13 detections
+│   ├── path_scorer.py       # exploitability scoring
+│   ├── principals.py        # Tier-0 / noise / broad principal model
+│   ├── knowledge.py         # ATT&CK + remediation + detection per finding
+│   ├── graph.py             # attack-path graph → shortest route to DA
+│   ├── crack.py             # accounts that are one cracked password away
+│   ├── history.py           # exposure per collection
+│   ├── effort.py            # effort ratings
+│   ├── triage.py            # Quick Wins and finding cards
+│   ├── status.py            # remediation status tracker
+│   ├── diff.py              # retest diff + CI fail-gate
+│   ├── finding.py           # finding schema (evidence, confidence, rule_id)
+│   └── exit_codes.py        # automation exit-code taxonomy
+├── engine/           # hash cracking, lateral movement, timeline, checklist, ...
+├── features/         # creds manager, password spray, wordlist gen, team collab
+├── reports/          # CLI, HTML, Markdown, JSON, CSV, explorer, fix script
+├── ai/               # optional Claude layer + local redaction (horuseye[ai])
+└── utils/            # config, dependency preflight, help
+tests/                # pytest suite: 281 tests (parsers, detector, graph,
+                      #   knowledge, noise, reports, diff, AI, schema,
+                      #   provenance, determinism, redaction)
+docs/                 # screenshots and reference material
+```
+
+Run it with the installed `horuseye` command, with `python -m horuseye`, or
+straight from a clone with `python horuseye.py`.
+
+**Try it now** on the synthetic [`examples/acme-lab`](../examples/README.md) dataset
+(no collection needed). **Embed it** via the stable Python API:
+
+```python
+from horuseye import api
+data = api.parse_sources(bloodhound="./bh/", domain="corp.local", dc="10.0.0.5")
+result = api.analyze(data, owned=["bob@corp.local"])   # findings + paths + summary
+```
+
+## Testing
+
+```bash
+pip install -e ".[dev]"   # installs pytest
+pytest -q
+```
+
+281 tests cover the BloodHound and Certipy parsers, the scorer, the full
+detection engine, noise reduction, the knowledge base, the attack-path graph
+(including ADCS, RBCD, SID history, LAPS/gMSA and GPO links) and remediation
+options, domain exposure (checked against brute force on random domains), the
+explorer's what-if (checked against the engine), report exports, the retest
+diff and drift gates (end to end through the CLI), and the AI layer (with a
+fake SDK — no network). A regression guard
+fails if the detector ever stops emitting any of the 13 types or stops producing
+CRITICAL findings. CI runs the suite plus a `--help` / `--check-deps` smoke test
+on Linux and Windows (the Windows job guards the console-encoding fix).
+
+## Roadmap
+
+HorusEye is an **analysis** platform: it detects and ranks paths and hands
+you the validated command for each. The following are tracked for future
+releases:
+
+- **Offensive execution engines.** `--auto-exploit`, `--auto-chain` and
+  `--lsass-dump` currently print the method rather than executing it. Wiring
+  them to live execution is a deliberate, opt-in capability change rather than
+  silent behaviour.
+- **AI chain-ordering.** Extend the narrative layer (shipped on the current
+  model in v2.2) from per-finding narratives to full attack-chain reasoning
+  over the computed graph paths.
+- **Graph coverage.** ADCS ESC9/ESC10/ESC13+ (they need more than Certipy's
+  summary), trusts, and
+  weighted paths (by exploitation ease, not just hop count).
+
+*Shipped in v2.2: the attack-path graph engine, the defender-facing knowledge
+base, and the modernized AI layer. Shipped in v2.3: the finding evidence/
+confidence schema, parser provenance, graph trust + remediation impact,
+deterministic output + CI exit codes, redaction hardening, benchmarks, a public
+Python API, and the interactive offline explorer. Shipped in v2.4: domain
+exposure with a live what-if, route and exposure drift gates, and ADCS, RBCD,
+SID history, LAPS/gMSA and GPO-link routes. Shipped in v2.5: effort, Quick Wins and
+the status tracker. Shipped in v2.6: if-cracked accounts, fix scripts and exposure
+history.*
+
+Contributions and issues are welcome at the
+[issue tracker](https://github.com/Omar-tamerr/HorusEye/issues).
+
 See [CONTRIBUTING.md](../CONTRIBUTING.md) and [RELEASING.md](RELEASING.md).

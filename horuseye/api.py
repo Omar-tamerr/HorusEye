@@ -28,7 +28,7 @@ from horuseye.core.knowledge import enrich, mitre_coverage
 from horuseye.core.path_scorer import PathScorer
 
 __all__ = ["detect", "attack_paths", "remediation_impact", "remediation_plans", "exposure",
-           "triage", "analyze", "parse_sources"]
+           "if_cracked", "triage", "analyze", "parse_sources"]
 
 
 def detect(domain_data: Dict) -> List[Dict]:
@@ -71,6 +71,16 @@ def exposure(domain_data: Dict, targets: Optional[List[str]] = None,
     (Tier-0 by default), the fewest changes that bring it to zero (each with
     the users left after it), and the biggest single fixes."""
     return AttackGraph(domain_data).exposure(targets=targets, keep=keep)
+
+
+def if_cracked(domain_data: Dict, targets: Optional[List[str]] = None,
+               keep: Optional[List[str]] = None, collected: Optional[str] = None) -> Dict:
+    """Roastable accounts that would lead to the targets if their password
+    fell. Never counted as routes. ``collected`` (YYYY-MM-DD) dates the data,
+    for password age."""
+    from horuseye.core.crack import if_cracked as _if_cracked
+    g = AttackGraph(domain_data)
+    return _if_cracked(domain_data, g, g.exposure(targets=targets, keep=keep), targets, collected)
 
 
 def triage(findings: List[Dict], domain_data: Dict, targets: Optional[List[str]] = None,

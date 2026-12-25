@@ -6,6 +6,45 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-25
+
+What teams ask after the first report: what about weak passwords, can you help
+me make the change, and are we getting better?
+
+### Added
+- **If cracked** (`core/crack.py`, `api.if_cracked()`, JSON `if_cracked`):
+  Kerberoastable and AS-REP roastable accounts that lead to Tier-0 (or
+  `--target`), how many steps away, how old the password is, whether it never
+  expires and whether RC4 is allowed, and which accounts stay one password away
+  after the exposure plan is applied. Shown apart from exposure and never
+  counted in it. In the explorer, "Assume cracked" re-runs the reachability
+  search live. gMSA accounts and krbtgt are left out.
+- **Fix script** (`--fix-script FILE.ps1`, `docs/fix-script.md`): the exposure
+  plan and Quick Wins as reviewable PowerShell. Dry run by default; `-Apply`
+  asks, backs up, changes and checks each step; `-Rollback` restores and refuses
+  to overwrite newer edits. Group memberships, single permissions and
+  delegation settings are automated; everything else is a manual step with the
+  reason. Objects are found by SID, and directory names are embedded as escaped
+  data. HorusEye never runs it.
+- **Exposure over time** (`--history FILE`, `--collected DATE`): counts and
+  dates per collection, with the trend in the CLI, HTML, Markdown and explorer.
+- The parser keeps password dates, encryption types, managed-account flags, and
+  SIDs for groups, computers and the domain.
+- `karnak-lab` gains SVC-SCCM, a Domain Admin with an SPN and a password from
+  2017. Its exposure numbers are unchanged.
+
+### Changed
+- The README is now a short front page. The reference material moved to
+  `docs/usage.md`, `docs/analysis.md`, `docs/lab-helpers.md` and
+  `docs/ARCHITECTURE.md`.
+
+### Fixed
+- Exposure plan changes, single fixes and remediation options now carry an
+  effort rating, as the v2.5 documentation said they did.
+- A finding about an account that is itself Tier-0 no longer says "no route to
+  Tier-0 was found".
+- Two CLI tests could fail depending on the length of the temp folder's name.
+
 ## [2.5.0] - 2026-11-07
 
 A remediation release: the report now answers "what is most critical that is
@@ -375,6 +414,7 @@ and restructures the project into a proper installable package.
   hash-cracking engine, password sprayer, wordlist generator, lateral-movement
   mapper, attack timeline, team collaboration, and HTML/JSON reporting.
 
+[2.6.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.6.0
 [2.5.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.4.0
 [2.3.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.3.0

@@ -11,6 +11,8 @@ exposure story is easy to follow:
   * IT-SUPPORT is local admin on every workstation; a Domain Admin is signed
     in to one of them
   * GPO-EDITORS can edit a GPO linked to the Domain Controllers OU
+  * SVC-SCCM is a Domain Admin with an SPN and a password from 2017: not a
+    route, so not exposure, but one password away even after every fix
 
     python scripts/make_karnak_lab.py          # deterministic: same files every run
 """
@@ -62,7 +64,9 @@ def main() -> None:
 
     # Service accounts
     svc_backup = user("SVC-BACKUP", description="Backup service")
-    svc_sql = user("SVC-SQL", hasspn=True, serviceprincipalnames=["MSSQLSvc/srv-sql01.karnak.lab:1433"])
+    svc_sql = user("SVC-SQL", hasspn=True, serviceprincipalnames=["MSSQLSvc/srv-sql01.karnak.lab:1433"],
+                   pwdlastset=1717977600, supportedencryptiontypes=["AES128-CTS-HMAC-SHA1-96",
+                                                                    "AES256-CTS-HMAC-SHA1-96"])
 
     # Staff: ~1,240 people, some accounts disabled
     seen, staff = set(), []
@@ -166,6 +170,14 @@ def main() -> None:
               "Aces": [ace(svc_backup["ObjectIdentifier"], "GetChanges"),
                        ace(svc_backup["ObjectIdentifier"], "GetChangesAll")],
               "Trusts": []}
+
+    # Added last, so every other object keeps the SID it had before.
+    svc_sccm = user("SVC-SCCM", admincount=True, hasspn=True, pwdlastset=1489449600, pwdneverexpires=True,
+                    description="Configuration Manager service",
+                    serviceprincipalnames=["HTTP/srv-app01.karnak.lab"],
+                    supportedencryptiontypes=["RC4-HMAC-MD5", "AES256-CTS-HMAC-SHA1-96"])
+    da["Members"].append({"ObjectIdentifier": svc_sccm["ObjectIdentifier"], "ObjectType": "User"})
+    ou_admins["ChildObjects"].append({"ObjectIdentifier": svc_sccm["ObjectIdentifier"], "ObjectType": "User"})
 
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "adcs").mkdir(exist_ok=True)

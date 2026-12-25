@@ -344,7 +344,7 @@ def test_explorer_renders_with_and_without_storage(tmp_path, blocked):
                          capture_output=True, text=True, encoding="utf-8", timeout=120)
     dom = run.stdout
     rendered = re.findall(r'<tr class="frow[^"]*" data-fid="[0-9a-f]{12}"', dom)
-    assert len(rendered) == 8, run.stderr[-800:]
+    assert len(rendered) == 10, run.stderr[-800:]
     assert 'id="qwcard"' in dom and "Quick Win #1" in dom
     bar = re.search(r'<span id="stsum">(.*?)</span><button', dom, re.S)
     assert bar and ("blocks storage" in bar.group(1)) is blocked
