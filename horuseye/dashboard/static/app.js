@@ -66,6 +66,7 @@ const icon = k => h("span.ic", { style: `background:var(${kcolor(k)})`, title: K
 const NAV = [
   ["overview", "Overview", "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"],
   ["explore", "Explore", "M6 8a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 21a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.300 6.500l7.300 2.300M16.200 11.400l-6.300 5.500"],
+  ["people", "Users & groups", "M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-3.700 2.900-6 6.500-6s6.500 2.300 6.500 6M16 4.500a3.200 3.200 0 0 1 0 6.200M18 14.500c2.200.700 3.500 2.700 3.500 5.500"],
   ["findings", "Findings", "M12 9v4M12 16.500v.1M10.300 4 2.500 18a2 2 0 0 0 1.700 3h15.600a2 2 0 0 0 1.700-3L13.700 4a2 2 0 0 0-3.400 0z"],
   ["fix", "Fix plan", "M9 11l3 3 8-9M20 12v7a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19V6a1.500 1.500 0 0 1 1.500-1.500H15"],
   ["progress", "Progress", "M4 4v16h16M7 15l4-5 3 3 5-7"],
@@ -82,6 +83,7 @@ function eye() {
 // ── State and routing ───────────────────────────────────────────────────────
 const S = { c: "", meta: null, state: null, overview: null, cuts: new Set(), cracked: new Set() };
 const X = { view: null, tab: "ask", mode: "graph", from: null, to: null, skip: new Set(), remote: false, sel: null, title: "", cond: { kind: "user", where: [] } };
+const P = { kind: "user", q: "", only: "", sort: "", dir: 1, sel: "" };
 const F = { q: "", sev: "", status: "", quick: false, sel: "" };
 let seq = 0;
 
@@ -99,7 +101,7 @@ async function boot() {
 async function refreshState() { S.state = await call("state"); S.meta = S.state.collections.find(c => c.id === S.c) || null; if (!S.meta) S.c = ""; }
 function open(cid, page = "overview") {
   S.c = cid; S.meta = S.state.collections.find(c => c.id === cid); store.set("c", cid);
-  S.overview = null; S.cuts.clear(); S.cracked.clear(); X.view = null; X.from = X.to = X.sel = null; F.sel = "";
+  S.overview = null; S.cuts.clear(); S.cracked.clear(); X.view = null; X.from = X.to = X.sel = null; F.sel = P.sel = "";
   if (location.hash === "#/" + page) route(); else location.hash = "#/" + page;
 }
 const page = () => (location.hash.replace(/^#\//, "").split("?")[0] || "overview");
@@ -452,10 +454,10 @@ function rowsTable(v) {
   };
   draw(false); return box;
 }
-function saveCsv(v) {
+function saveCsv(v, name) {
   const cell = x => { let s = String(x ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
   const text = [["Name", "Type", ...v.columns], ...v.rows.map(r => [r.name, KIND[r.kind] || "", ...r.cols])].map(r => r.map(cell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" })); h("a", { href: url, download: (X.id || "search") + ".csv" }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  const url = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" })); h("a", { href: url, download: (name || X.id || "search") + ".csv" }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 async function showNode(n) {
   if (page() !== "explore" || !ui.root || !ui.root.isConnected) { X.view = null; location.hash = "#/explore"; await new Promise(r => { const t = setInterval(() => { if (ui.root && ui.root.isConnected) { clearInterval(t); r(); } }, 30); }); }
@@ -473,7 +475,7 @@ function info(...kids) { ui.info.hidden = false; ui.root.classList.add("detail")
 async function select(id) {
   X.sel = { id }; G.live.sel = id; G.live.draw();
   let d; try { d = await get("node", { id }); } catch (e) { return toast(e.message); }
-  if (!X.sel || X.sel.id !== id) return; const n = d.node, i = d.impact;
+  if (!X.sel || X.sel.id !== id) return; const n = d.node;
   const mark = async (kind, on) => { try { await send("mark", { kind, value: n.name, on }); S.overview = null; toast(on ? (kind === "owned" ? "Marked as owned" : "Marked as Tier-0. Numbers updated.") : "Mark removed"); S.overview = await get("overview"); const g = G.live.nodes.get(id), f = await get("node", { id }); if (g) { g.owned = f.node.owned; g.tier0 = f.node.tier0; } select(id); } catch (e) { toast(e.message); } };
   info(h("div.row", icon(n.kind), h("span.muted.small", KIND[n.kind]), tags(n)), h("h2", { style: "font-size:17px;margin:4px 0 10px;overflow-wrap:anywhere" }, n.name),
     h("div.row.wrap", !n.tier0 && h("button.btn.sm.primary", { onclick: () => { X.from = n; X.to = null; X.tab = "path"; side(); findPath(); } }, "Routes to Tier-0"),
@@ -481,10 +483,15 @@ async function select(id) {
       h("button.btn.sm", { onclick: () => expand(id) }, "Expand")),
     h("div.row.wrap", { style: "margin-top:7px" }, n.kind !== "domain" && h("button.btn.sm" + (n.owned ? ".on" : ""), { "aria-pressed": !!n.owned + "", onclick: () => mark("owned", !n.owned) }, n.owned ? "Owned ✓" : "Mark as owned"),
       (!n.tier0 || d.marked_tier0) && h("button.btn.sm" + (d.marked_tier0 ? ".on" : ""), { "aria-pressed": d.marked_tier0 + "", onclick: () => mark("tier0", !d.marked_tier0) }, d.marked_tier0 ? "Tier-0 (your mark) ✓" : "Mark as Tier-0")),
-    h("div.stats", h("div", h("b", fmt(i.reaches)), i.tier0 ? `objects it can take over, ${fmt(i.tier0)} of them Tier-0` : "objects it can take over"), h("div", h("b", fmt(i.users_in)), `of ${fmt(i.users_total)} users can take it over`)),
+    facts(d));
+}
+/* The numbers, findings, properties and lists of one object. */
+function facts(d) {
+  const i = d.impact;
+  return [h("div.stats", h("div", h("b", fmt(i.reaches)), i.tier0 ? `objects it can take over, ${fmt(i.tier0)} of them Tier-0` : "objects it can take over"), h("div", h("b", fmt(i.users_in)), `of ${fmt(i.users_total)} users can take it over`)),
     d.findings.length > 0 && h("div", h("h3", "Findings"), h("ul.list", d.findings.map(f => h("li", h("button.linkish", { onclick: () => { F.sel = f.id; go("findings"); } }, f.title), " ", pill(f.severity))))),
     h("dl.props", d.props.map(([k, v, w]) => [h("dt", k), h("dd" + (w ? ".warn" : ""), v)])),
-    d.sections.map(s => section(id, s)));
+    d.sections.map(s => section(d.node.id, s))];
 }
 function section(id, s) {
   const items = h("div.items", { hidden: true }); let offset = 0, q = "";
@@ -512,6 +519,48 @@ async function selectEdge(id) {
       h("div.row.wrap", h("button.btn.sm" + (e.kept ? ".on" : ""), { title: "Fix plans will never remove this", onclick: async () => { try { await send("mark", { kind: "keep", value: `${e.src.name}->${e.dst.name}`, on: !e.kept }); S.overview = await get("overview"); toast(e.kept ? "Fix plans may remove it again" : "Fix plans will work around it"); selectEdge(id); } catch (x) { toast(x.message); } } }, e.kept ? "Required access ✓" : "They need this access"))],
     e.command && h("details", { style: "margin-top:16px" }, h("summary", "Validate it (authorized testing only)"), copyBox(e.command)));
 }
+
+// ── Users and groups ────────────────────────────────────────────────────────
+const RISK = { roast: "Kerberoastable", asrep: "AS-REP roastable", never: "Password never expires" };
+PAGES.people = async (main, live) => {
+  document.title = `Users and groups · ${S.overview.domain}`;
+  const all = {}, list = h("div.tablebox.people"), bar = h("div.stagebar.wrap"), drawer = h("aside.pane.info", { hidden: true, "aria-label": "Details" }), split = h("div.split", h("div.stage", bar, list), drawer); put(main, split);
+  const risks = r => [r.tier0 ? "Tier-0" : r.route ? "Route to Tier-0" : "", ...(r.flags || []).map(f => RISK[f])].filter(Boolean).join(", ");
+  const COLS = { user: [["Name", "name"], ["Display name", "title"], ["Risks", risks], ["Groups", "groups"], ["Password set", "pwd"], ["Last sign-in", "seen"]],
+    group: [["Name", "name"], ["Members", r => r.all ? Infinity : r.members], ["Controls", "controls"], ["Risks", risks], ["Description", "title"]] };
+  const ONLY = { user: { tier0: ["Tier-0", r => r.tier0], route: ["Route to Tier-0", r => r.route], roast: ["Kerberoastable", r => r.flags.includes("roast")], asrep: ["AS-REP roastable", r => r.flags.includes("asrep")], never: ["Password never expires", r => r.flags.includes("never")], owned: ["Owned", r => r.owned], off: ["Disabled", r => r.disabled] },
+    group: { tier0: ["Tier-0", r => r.tier0], route: ["Route to Tier-0", r => r.route], power: ["Controls something", r => r.controls > 0], empty: ["No members in the data", r => !r.members && !r.all] } };
+  const val = (r, c) => typeof c === "function" ? c(r) : r[c], shown = (r, c) => { const v = val(r, c); return v === Infinity ? "Every account" : v; };
+  let limit = 200;
+  const found = () => {
+    const q = P.q.trim().toUpperCase(), o = ONLY[P.kind][P.only], rows = all[P.kind].filter(r => (!q || r.name.toUpperCase().includes(q) || r.title.toUpperCase().includes(q)) && (!o || o[1](r)));
+    const c = COLS[P.kind].find(x => x[0] === P.sort); if (!c) return rows;
+    return rows.sort((a, b) => { const x = val(a, c[1]), y = val(b, c[1]); if ((x === "") !== (y === "")) return x === "" ? 1 : -1; return P.dir * (typeof x === "number" ? (x > y) - (x < y) : String(x).localeCompare(String(y), undefined, { numeric: true })) || a.id.localeCompare(b.id); });
+  };
+  const top = () => put(bar, h("div.seg", [["user", "Users"], ["group", "Groups"]].map(([k, t]) => h("button" + (P.kind === k ? ".on" : ""), { "aria-pressed": (P.kind === k) + "", onclick: () => { P.kind = k; P.only = P.sort = ""; limit = 200; shut(); load(); } }, t))), h("span.muted", { id: "pcount", role: "status" }),
+    h("div.right.row.wrap", h("input", { type: "search", placeholder: "Filter by name", "aria-label": "Filter by name", style: "width:190px", value: P.q, oninput: debounce(e => { P.q = e.target.value; limit = 200; draw(); }, 100) }),
+      h("select", { "aria-label": "Show only", style: "width:auto", onchange: e => { P.only = e.target.value; limit = 200; draw(); } }, [["", "Everything"], ...Object.entries(ONLY[P.kind]).map(([k, v]) => [k, v[0]])].map(([v, t]) => { const o = h("option", { value: v }, t); o.selected = P.only === v; return o; })),
+      h("button.btn.sm", { onclick: () => { const C = COLS[P.kind].slice(1); saveCsv({ columns: [...C.map(c => c[0]), "State"], rows: found().map(r => ({ ...r, cols: [...C.map(c => shown(r, c[1])), r.disabled ? "Disabled" : ""] })) }, P.kind + "s"); } }, "Save CSV")));
+  const draw = () => {
+    const rows = found(), n = all[P.kind].length, C = COLS[P.kind], cell = (r, c) => c === "title" ? h("span.muted", r.title) : c === risks ? h("span.row.wrap", { style: "gap:4px" }, !r.tier0 && r.route && h("span.tag.own", "Route to Tier-0"), (r.flags || []).map(f => h("span.tag", RISK[f]))) : typeof shown(r, c) === "number" ? fmt(shown(r, c)) : shown(r, c) || h("span.dim", "Unknown");
+    $("#pcount").textContent = rows.length === n ? plural(n, P.kind) : `${fmt(rows.length)} of ${plural(n, P.kind)}`;
+    put(list, rows.length ? h("table", h("thead", h("tr", C.map(([t]) => h("th", { "aria-sort": P.sort === t ? (P.dir > 0 ? "ascending" : "descending") : null }, h("button", { onclick: () => { P.dir = P.sort === t ? -P.dir : 1; P.sort = t; draw(); } }, t))))),
+      h("tbody", rows.slice(0, limit).map(r => h("tr.click" + (P.sel === r.id ? ".sel" : ""), { onclick: () => pick(r.id) }, h("td", nodeCell(r, () => pick(r.id))), C.slice(1).map(([, c]) => h("td" + (c === "title" || c === risks ? "" : ".num"), cell(r, c))))))) : h("div.empty", n ? "Nothing matches these filters." : `This collection has no ${P.kind}s.`),
+      rows.length > limit && h("div.empty", h("button.btn", { onclick: () => { limit += 1000; draw(); } }, `Show more (${fmt(rows.length - limit)} left)`)));
+  };
+  const shut = () => { P.sel = ""; drawer.hidden = true; split.classList.remove("open"); };
+  const pick = async id => {
+    P.sel = id; draw(); let d; try { d = await get("node", { id }); } catch (e) { return toast(e.message); } if (P.sel !== id || !live()) return;
+    const n = d.node; drawer.hidden = false; split.classList.add("open"); drawer.scrollTop = 0;
+    put(drawer, h("button.btn.quiet.sm", { style: "float:right", "aria-label": "Close details", onclick: () => { shut(); draw(); } }, "×"), h("div.row", icon(n.kind), h("span.muted.small", KIND[n.kind]), tags(n)), h("h2", { style: "font-size:17px;margin:4px 0 10px;overflow-wrap:anywhere" }, n.name),
+      h("div.row.wrap", h("button.btn.sm.primary", { onclick: () => showNode(n) }, "Show on the graph"), !n.tier0 && h("button.btn.sm", { onclick: async () => { X.from = n; X.to = null; X.tab = "path"; await showNode(n); findPath(); } }, "Routes to Tier-0")),
+      facts(d));
+  };
+  const load = async () => {
+    top(); if (!all[P.kind]) { put(list, h("div.empty", busy("Loading"))); const kind = P.kind; try { all[kind] = (await get("directory", { kind })).rows; } catch (e) { return put(list, h("div.note.error", e.message)); } if (!live() || P.kind !== kind) return; } draw();
+  };
+  await load(); if (P.sel && live()) pick(P.sel);
+};
 
 // ── Findings ────────────────────────────────────────────────────────────────
 const STATUS = { open: "Open", in_progress: "In progress", fixed: "Fixed", accepted_risk: "Accepted risk", false_positive: "False positive" };

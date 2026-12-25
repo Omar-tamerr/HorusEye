@@ -89,6 +89,7 @@ def record(api, cid, others):
         "broad_hit": bool(w.broad_hit), "facts": facts, "plan": plan, "cracked": cracked, "whatif": whatif,
         "overview": pack(api.get_overview(q)), "findings": pack(api.get_findings(q)), "marks": pack(api.get_marks(q)),
         "plans": pack(api.get_plans(q)),
+        "directory": {k: pack(w.directory(k)) for k in ("user", "group")},
         "finding": {f["id"]: pack(api.get_finding(dict(q, id=f["id"]))) for f in w.findings_view()},
         "query": {x["id"]: pack(queries.run(w, x["id"])) for x in queries.catalog()},
         "compare": {o: pack(api.get_compare(dict(q, **{"with": o}))) for o in others},

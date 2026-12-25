@@ -310,6 +310,29 @@ class Workspace:
                 ids.append(norm(part))
         return dict(f, objects=[self.node(n) for n in ids[:12]])
 
+    # ── Every user and group ─────────────────────────────────────────────────
+    def directory(self, kind: str) -> List[Dict]:
+        """All users or all groups, Tier-0 first, with what a review looks at."""
+        rows = []
+        for n, o in self.obj.items():
+            if o["kind"] != kind or not o["o"]:      # only what was collected
+                continue
+            p, raw = o.get("props") or {}, o["o"]
+            row = dict(self.node(n), groups=sum(1 for e in self.g.adj.get(n, []) if e.type == "MemberOf" and e.kind != "implicit"))
+            if kind == "user":
+                live = raw.get("enabled") is not False and n != "KRBTGT"
+                row.update(title=str(p.get("displayname") or ""), seen=self._day(p.get("lastlogontimestamp")),
+                           pwd=self._day(raw.get("pwdlastset") or p.get("pwdlastset")),
+                           flags=[k for k, on in (("roast", live and raw.get("hasspn") and not raw.get("gmsa")), ("asrep", live and raw.get("dontreqpreauth") and not raw.get("gmsa")),
+                                                  ("never", live and raw.get("pwdneverexpires"))) if on])
+            else:
+                row.update(title=str(p.get("description") or ""), all=int(n in self.broad),
+                           members=len({r[0] for r in self._section(n, "members")}),
+                           controls=len({e.dst for e in self.g.adj.get(n, []) if e.type in CONTROL | {"AdminTo"}}))
+            rows.append(row)
+        rows.sort(key=lambda r: (not r.get("tier0"), r["id"]))
+        return rows
+
     # ── Search and details ───────────────────────────────────────────────────
     def search(self, q: str, kind: str = "", limit: int = 20) -> List[Dict]:
         q = (q or "").strip().upper()

@@ -1,6 +1,6 @@
 # HorusEye v3.0 — Attack-Path Report
 
-**Domain:** `LUXOR.LAB`  |  **DC:** `None`  |  **Generated:** 2026-12-25 13:43:00
+**Domain:** `LUXOR.LAB`  |  **DC:** `None`  |  **Generated:** 2026-12-25 13:52:51
 
 ## Summary
 

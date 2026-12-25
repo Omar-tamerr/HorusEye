@@ -106,6 +106,7 @@
     switch (what) {
       case "overview": case "plans": return w.open(d[what]);
       case "marks": return { ...w.open(d.marks), searches: searches.slice() };
+      case "directory": { const kind = q.kind || "user"; if (!d.directory[kind]) throw new Error("Choose users or groups."); return { kind, rows: w.open(d.directory[kind]) }; }
       case "findings": { const r = w.open(d.findings); r.findings = r.findings.map(noted); return r; }
       case "finding": if (!d.finding[q.id]) throw new Error("This finding is no longer in the collection."); return noted(w.open(d.finding[q.id]));
       case "search": return w.search(q.q, q.kind);

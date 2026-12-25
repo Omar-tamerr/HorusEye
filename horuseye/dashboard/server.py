@@ -96,6 +96,12 @@ class Api:
             raise StoreError("Unknown question.")
         return r
 
+    def get_directory(self, q):
+        kind = q.get("kind", "user")
+        if kind not in ("user", "group"):
+            raise StoreError("Choose users or groups.")
+        return {"kind": kind, "rows": self._w(q).directory(kind)}
+
     def get_findings(self, q):
         w = self._w(q)
         return {"findings": w.findings_view(), "status": w.status_summary}

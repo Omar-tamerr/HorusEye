@@ -64,6 +64,7 @@ Python 3.8 or later, on Linux or Windows. The only dependency is `rich`.
 
 **[Dashboard](docs/dashboard.md)**
 - An interactive graph: search, object details, routes between any two objects, owned and Tier-0 marks
+- Every user and group in one list, with filters for risky accounts and CSV export
 - 28 ready-made questions and a search builder, so nobody has to write queries
 - A live fix plan, findings with status and notes, and a comparison of any two collections
 

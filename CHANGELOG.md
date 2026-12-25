@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- A Users & groups page in the dashboard: every account and group with its risks,
+  password date, last sign-in and members. Filter, sort, open one, or save as CSV.
 - The dashboard can be tried on the website, with nothing to install.
 
 ### Fixed

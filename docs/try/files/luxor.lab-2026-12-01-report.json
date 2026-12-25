@@ -1,7 +1,7 @@
 {
   "tool": "HorusEye v3.0",
   "schema": "horuseye.report/4",
-  "generated": "2026-12-25T13:43:00",
+  "generated": "2026-12-25T13:52:51",
   "author": "Omar Tamer",
   "domain": "LUXOR.LAB",
   "dc_ip": null,
@@ -815,7 +815,7 @@
       "high": 10,
       "quick_wins": 3,
       "crackable": 3,
-      "id": "cbb1d0979a14",
+      "id": "3a1e107d83df",
       "name": "Sample domain, September"
     },
     {
@@ -828,7 +828,7 @@
       "high": 11,
       "quick_wins": 4,
       "crackable": 3,
-      "id": "a80640984026",
+      "id": "4a7f9bb56af0",
       "name": "Sample domain, December"
     }
   ],

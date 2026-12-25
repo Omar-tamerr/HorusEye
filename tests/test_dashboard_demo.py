@@ -69,6 +69,7 @@ def _questions(api, ids):
         names = [w.obj[n]["name"] for n in sorted(w.obj)]
         for what in ("overview", "findings", "marks", "plans"):
             ask.append((what, {"c": c}, None))
+        ask += [("directory", {"c": c, "kind": k}, None) for k in ("user", "group", "x")]
         ask.append(("compare", {"c": c, "with": "sep" if c == "dec" else "dec"}, None))
         ask += [("query", {"c": c, "id": q["id"]}, None) for q in queries.catalog()]
         ask += [("finding", {"c": c, "id": f["id"]}, None) for f in w.findings_view()]

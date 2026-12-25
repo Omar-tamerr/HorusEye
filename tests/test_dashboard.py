@@ -14,6 +14,7 @@ from horuseye.core.attack_detector import AttackDetector
 from horuseye.core.crack import if_cracked
 from horuseye.core.graph import AttackGraph
 from horuseye.core.knowledge import enrich
+from horuseye.core.principals import norm
 from horuseye.dashboard import queries, server as server_mod
 from horuseye.dashboard.engine import select_domain
 from horuseye.dashboard.sample import DATES, build, load_sample, sample_zip
@@ -197,6 +198,23 @@ def test_paths_between_any_two_objects(lab):
     assert not w.path("SVC-WEB", "JUMP01.LUXOR.LAB", [], False)["hops"]
     assert w.path("SVC-WEB", "JUMP01.LUXOR.LAB", [], True)["hops"]          # RDP counts only when asked for
     assert w.path("NOBODY", "", [], False)["error"]
+
+
+def test_directory_lists_every_user_and_group(lab):
+    w = lab[3]
+    for kind, key in (("user", "users"), ("group", "groups")):
+        rows = w.directory(kind)
+        ids = [r["id"] for r in rows]
+        assert len(set(ids)) == len(ids) and {norm(o["name"]) for o in w.data[key]} == set(ids)
+        assert [bool(r.get("tier0")) for r in rows] == sorted((bool(r.get("tier0")) for r in rows), reverse=True)
+    groups = {r["id"]: r for r in w.directory("group")}
+    for n, r in groups.items():
+        sec = w.section(n, "members")
+        assert r["members"] == sec["total"], n
+    users = {r["id"]: r for r in w.directory("user")}
+    assert "roast" not in users["KRBTGT"]["flags"]
+    assert {n for n, r in users.items() if "roast" in r["flags"]} == {
+        r["id"] for r in queries.run(w, "kerberoastable")["rows"]}
 
 
 def test_search_builder(lab):

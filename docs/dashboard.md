@@ -25,6 +25,7 @@ sample domain. The online demo doesn't take files.
 |---|---|
 | **Overview** | See how many users can take over the domain, what to fix first, and which accounts are one cracked password away |
 | **Explore** | Search for any object, see what it controls and who controls it, and find every shortest route between two objects |
+| **Users & groups** | Go through every user and every group. Filter by risk, sort by password age, sign-in or members, open one to see its groups and access, and save the list as CSV |
 | **Findings** | Work through the list: filter, set a status, leave notes for your team |
 | **Fix plan** | Try the changes and watch the number move before you touch the domain, then download the fix script or a report |
 | **Progress** | Compare two collections: what is new, what is gone, who gained or lost a route |

@@ -106,7 +106,7 @@ horuseye/
 ├── reports/          # CLI, HTML, Markdown, JSON, CSV, explorer, fix script
 ├── ai/               # optional Claude layer + local redaction (horuseye[ai])
 └── utils/            # config, dependency preflight, help
-tests/                # pytest suite: 323 tests (parsers, detector, graph,
+tests/                # pytest suite: 324 tests (parsers, detector, graph,
                       #   knowledge, noise, reports, diff, AI, schema,
                       #   provenance, determinism, redaction)
 docs/                 # screenshots and reference material
@@ -131,7 +131,7 @@ pip install -e ".[dev]"   # installs pytest
 pytest -q
 ```
 
-323 tests cover the BloodHound and Certipy parsers, the scorer, the full
+324 tests cover the BloodHound and Certipy parsers, the scorer, the full
 detection engine, noise reduction, the knowledge base, the attack-path graph
 (including ADCS, RBCD, SID history, LAPS/gMSA and GPO links) and remediation
 options, domain exposure (checked against brute force on random domains), the
