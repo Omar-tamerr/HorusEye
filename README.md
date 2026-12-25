@@ -41,11 +41,11 @@ or query language.
 ## Quick start
 
 ```bash
-pipx install git+https://github.com/Omar-tamerr/HorusEye
+pipx install horuseye
 ```
 
-No [pipx](https://pipx.pypa.io/)? `pip install` with the same address works in a
-virtual environment. Then open the dashboard, and drop in a SharpHound zip or
+No [pipx](https://pipx.pypa.io/)? `pip install horuseye` works in a virtual
+environment. Then open the dashboard, and drop in a SharpHound zip or
 try the sample domain:
 
 ```bash
