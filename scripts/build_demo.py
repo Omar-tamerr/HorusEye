@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 
 from horuseye import api                                   # noqa: E402
 from horuseye.core.graph import AttackGraph                # noqa: E402
-from horuseye.core import status                          # noqa: E402
+from horuseye.core import history, status                          # noqa: E402
 from horuseye.reports.explorer import build_explorer       # noqa: E402
 
 # Demo-only status entries (synthetic), applied to the Quick Wins in order.
@@ -31,6 +31,10 @@ DEMO_STATUS = [
                                        "in the next maintenance window.", "changed": "2026-11-06"},
     {"status": "fixed", "notes": "Removed. Re-run HorusEye with --diff to verify.", "changed": "2026-11-06"},
 ]
+
+# Demo-only history (synthetic): exposure falls, then the KarnakUser template is
+# published and exposes everyone. The last point is the lab's measured result.
+DEMO_HISTORY = [("2026-08-03", 412), ("2026-09-07", 290), ("2026-10-05", 165), ("2026-11-02", 165)]
 
 SITE = "https://omar-tamerr.github.io/HorusEye/"
 BASE = {
@@ -47,7 +51,7 @@ DEMOS = [
      "certipy": "adcs/karnak_Certipy.json", "owned": ["K.EID@KARNAK.LAB"],
      "demo": dict(BASE, page_url=SITE + "exposure-demo.html", default_view="overview",
                   source="karnak-lab",
-                  note="Synthetic KARNAK.LAB data (1,245 users) — no real systems",
+                  note="Synthetic KARNAK.LAB data (1,246 users) — no real systems",
                   title="HorusEye Live Demo — domain exposure in KARNAK.LAB",
                   description=("Every user in a synthetic 1,200-user domain can reach Domain "
                                "Admin. Apply four fixes and watch exposure drop to zero, live, "
@@ -69,8 +73,14 @@ def build(spec, when: str) -> str:
     wins = api.triage(findings, data, exposure_result=exposure)
     # Synthetic tracker activity, so visitors see the status tracker in use.
     status.merge(findings, {f["id"]: entry for f, entry in zip(wins, DEMO_STATUS)})
+    cracked = api.if_cracked(data, collected=when)
+    runs = []
+    if spec["demo"].get("source") == "karnak-lab":
+        runs = [history.entry(d, [], {"users_total": exposure["users_total"], "users_exposed": n,
+                                      "percent": round(100.0 * n / exposure["users_total"], 1)}, None)
+                for d, n in DEMO_HISTORY] + [history.entry(when, findings, exposure, cracked)]
     page = build_explorer(findings, paths, impact, data, when, demo=spec["demo"],
-                          plans=plans, exposure=exposure)
+                          plans=plans, exposure=exposure, cracked=cracked, history=runs)
     out = ROOT / "docs" / spec["out"]
     out.write_text(page, encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT)} ({len(page):,} bytes): {len(findings)} findings, "

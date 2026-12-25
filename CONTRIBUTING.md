@@ -24,7 +24,7 @@ pull request.
 
 ## Project layout
 
-See [Project Structure](README.md#project-structure) in the README. In short:
+See [Project structure](docs/ARCHITECTURE.md#project-structure). In short:
 `parsers/` ingest, `core/` detect and score, `engine/` and `features/` act,
 `reports/` present, `ai/` narrate, `utils/` support, and `cli.py` wires it all
 together.
@@ -50,5 +50,5 @@ together.
 
 HorusEye is for authorized penetration testing, CTF competitions and security
 research only. Do not contribute features whose primary purpose is to evade
-defenses or to target systems without authorization. See the Legal Notice in
+defenses or to target systems without authorization. See [Legal](README.md#legal) in
 the README.

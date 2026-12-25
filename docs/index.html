@@ -140,6 +140,9 @@
     <div class="grid">
       <div class="card"><div class="ic">🗺️</div><h3>Shortest path to DA</h3><p>A deterministic graph from any foothold to Domain Admin across membership, ACLs, local-admin, sessions, DCSync and delegation — with the command for each step.</p></div>
       <div class="card"><div class="ic">✂️</div><h3>Remediation options</h3><p>Names the choke point, then compares ways to break every route in the imported graph — fewest changes, keep group memberships, or fix nearest the targets — and shows who loses what access with each. Mark access people need with <code>--keep</code> and it is never proposed.</p></div>
+      <div class="card"><div class="ic">🔓</div><h3>If cracked</h3><p>Exposure can hit 0% and still be one weak password away. See which roastable accounts lead to Domain Admin, how old their passwords are, and which stay open after every fix.</p></div>
+      <div class="card"><div class="ic">🔧</div><h3>Fix scripts you can review</h3><p>The recommended changes as PowerShell: dry run by default, a backup before each change, a check after it, and a rollback. HorusEye never runs it.</p></div>
+      <div class="card"><div class="ic">📉</div><h3>Exposure over time</h3><p>Keep the numbers of every collection and show the trend: is the domain getting better, or did a change reopen it?</p></div>
       <div class="card"><div class="ic">🔎</div><h3>Evidence &amp; confidence</h3><p>Every finding carries the exact ACEs/objects behind it, a confidence level, and the source file — so it's reproducible, not a black box.</p></div>
       <div class="card"><div class="ic">🛡️</div><h3>Built for defenders too</h3><p>MITRE ATT&amp;CK mapping, concrete remediation steps, and detection guidance (event IDs) on every finding. One report, red and blue.</p></div>
       <div class="card"><div class="ic">🧭</div><h3>Offline explorer</h3><p>A single self-contained HTML file — dashboard, interactive attack graph, step-by-step walkthrough and filterable findings. No server; nothing leaves the file.</p></div>
@@ -175,7 +178,7 @@
   <div class="wrap">
     <div class="kicker">See it live</div>
     <h2>The explorer, running in your browser</h2>
-    <p class="lead">A real HorusEye report on a synthetic 1,245-user domain where every user can reach Domain Admin. Press ✂ Apply on the four fixes and watch exposure fall to zero, then open Attack Paths to see the routes. No install required.</p>
+    <p class="lead">A real HorusEye report on a synthetic 1,246-user domain where every user can reach Domain Admin. Press ✂ Apply on the four fixes and watch exposure fall to zero, then open Attack Paths to see the routes. No install required.</p>
     <div class="frame"><iframe src="exposure-demo.html" title="HorusEye Explorer live demo: domain exposure" loading="lazy"></iframe></div>
     <p style="margin-top:14px"><a class="btn ghost" href="exposure-demo.html">Open the demo full-screen ↗</a>
       <a class="btn ghost" href="demo.html">The small attack-path demo (ACME.LAB) ↗</a></p>

@@ -176,6 +176,20 @@ def build_whatif(exposure: Optional[Dict], domain_data: Optional[Dict], graph: D
     return page, view
 
 
+def build_cracked(cracked: Optional[Dict], view: Optional[Dict]) -> Optional[Dict]:
+    """The "if cracked" accounts for the page, each pointed at its node in the
+    what-if graph, so assuming one cracked re-runs the same reachability search.
+    An account that is Tier-0 itself is always one password away."""
+    if not cracked or not cracked.get("roastable"):
+        return None
+    from horuseye.core.crack import summary
+    from horuseye.core.principals import norm
+    index = {norm(n): i for i, n in enumerate((view or {}).get("nodes") or [])}
+    hot = [a for a in cracked["accounts"] if a["reaches_target"]]
+    return {"summary": summary(cracked), "total": len(hot),
+            "accounts": [dict(a, node=index.get(norm(a["account"]))) for a in hot[:25]]}
+
+
 # ── Page assembly ────────────────────────────────────────────────────────────
 def _demo_head(demo: Dict, title: str, description: str) -> str:
     e = lambda s: html.escape(str(s or ""), quote=True)  # noqa: E731
@@ -217,7 +231,8 @@ def build_explorer(findings: List[Dict], paths: List[Dict], impact: List[Dict],
                    domain_data: Dict, generated_at: str,
                    demo: Optional[Dict] = None, version: Optional[str] = None,
                    plans: Optional[List[Dict]] = None, keep: Optional[List[str]] = None,
-                   exposure: Optional[Dict] = None) -> str:
+                   exposure: Optional[Dict] = None, cracked: Optional[Dict] = None,
+                   history: Optional[List[Dict]] = None) -> str:
     if version is None:
         try:
             from horuseye import __version__ as version
@@ -252,6 +267,8 @@ def build_explorer(findings: List[Dict], paths: List[Dict], impact: List[Dict],
         "graph": graph,
         "exposure": x_page,
         "xg": x_graph,
+        "cracked": build_cracked(cracked, x_graph),
+        "history": history or [],
         "plans": plans or [],
         "keep": [str(k).replace("->", " → ") for k in keep or []],
         "default_view": (demo or {}).get("default_view") or "overview",
@@ -501,6 +518,12 @@ __HEAD_EXTRA__
  .stb.st-accepted_risk{color:var(--amber);border-color:#6b4a12} .stb.st-false_positive{color:#c9c9cf}
  .qwcard{border-color:#1f5a35;background:linear-gradient(180deg,#0f2017,var(--panel) 70%);margin-bottom:16px}
  .qwlist{margin:6px 0 4px 18px;padding:0} .qwlist li{margin:8px 0}
+ .ck{border-color:#6b4a12;background:linear-gradient(180deg,#1e1608,var(--panel) 70%);margin:16px 0}
+ .cklist{list-style:none;margin:8px 0;padding:0} .cklist li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;
+   align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--panel2)}
+ .cklist li.on{border-color:var(--amber);background:#241a08} .cklist .xtog{font:inherit;font-size:12.5px}
+ .hist{display:block;width:100%;max-width:680px;height:auto;margin-top:6px} .hist text{fill:var(--muted);font-size:12px}
+ .hist .v{fill:#fff;font-weight:700;font-size:13px}
  .stedit{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;max-width:720px}
  .stedit select,.stedit textarea,.controls select{background:var(--panel);border:1px solid var(--line);color:var(--fg);
    border-radius:8px;padding:5px 8px;font:inherit;font-size:13px}
@@ -589,7 +612,7 @@ function effBadge(l){return l?'<span class="eff eff-'+esc(l)+'">'+esc(l)+'</span
 function stBadge(s){return '<span class="stb st-'+esc(s)+'">'+esc(SLABEL[s]||s)+'</span>';}
 function firstFix(f){var o=(f.fix_options||[]).filter(function(x){return x.id;});return o.length?o[0].fix:((f.remediation||[])[0]||"");}
 var PL = D.plans || [];   // remediation options, each breaking every route
-var X = D.exposure, XG = D.xg, XC = {}, XR = null, XCUR = null;  // exposure + live what-if
+var X = D.exposure, XG = D.xg, XC = {}, XR = null, XCUR = null, CK = D.cracked, XK = {};  // exposure + live what-if
 
 // ── Live what-if: re-run the reverse reachability search with cut edges ──────
 function xInit(){if(!XG)return;XR={};XG.edges.forEach(function(e,i){(XR[e[1]]=XR[e[1]]||[]).push(i);});}
@@ -598,9 +621,12 @@ function xState(){
   XG.goals.forEach(function(g){seen[g]=1;q.push(g);});
   while(h<q.length){var L=XR[q[h++]]||[];
     for(var j=0;j<L.length;j++){var i=L[j];if(XC[i])continue;var s=XG.edges[i][0];if(!seen[s]){seen[s]=1;q.push(s);}}}
-  var all=XG.broad.some(function(b){return seen[b];}),names=[];
+  // Assumed cracked: any domain user can request the ticket, so if the account
+  // still leads to a target, everyone does.
+  var via=(CK?CK.accounts:[]).filter(function(a,i){return XK[i]&&(a.tier0||(a.node!=null&&seen[a.node]));});
+  var all=via.length>0||XG.broad.some(function(b){return seen[b];}),names=[];
   if(!all)XG.pop.forEach(function(p){if(seen[p])names.push(XG.nodes[p]);});
-  return {n:all?XG.total:names.length,all:all,names:names};
+  return {n:all?XG.total:names.length,all:all,names:names,via:via};
 }
 function xCuts(){return Object.keys(XC).filter(function(k){return XC[k];}).length;}
 function fmt(n){return Number(n).toLocaleString("en-US");}
@@ -622,10 +648,13 @@ function xRender(){
   $("xpct").textContent=p+"%";
   var bar=$("xbarfill");bar.style.width=p+"%";bar.classList.toggle("zero",zero);
   $("xstill").innerHTML=zero?(cuts?'✓ No user has a route left in the imported graph.':'No enabled user has a route in the imported data.')
-    :(st.all?'Every user is '+(cuts?'still ':'')+'exposed through '+esc(X.via_broad_groups.join(", ")||"a group every user is in")+'.'
+    :(st.via.length?'Assuming '+esc(st.via.map(function(a){return short(a.account);}).join(", "))+(st.via.length===1?' is':' are')+' cracked: any domain user can request the ticket, so every user is exposed.'
+      :st.all?'Every user is '+(cuts?'still ':'')+'exposed through '+esc(X.via_broad_groups.join(", ")||"a group every user is in")+'.'
       :'Still exposed: '+esc(st.names.slice(0,6).map(short).join(", "))+(st.names.length>6?' +'+fmt(st.names.length-6)+' more':''));
   $("xcuts").textContent=cuts?plural(cuts,"change")+" applied (what-if)":"";
-  $("xreset").style.display=cuts?"":"none";
+  $("xreset").style.display=cuts||Object.keys(XK).some(function(k){return XK[k];})?"":"none";
+  each("[data-ck]",function(li){var i=li.getAttribute("data-ck"),on=!!XK[i];li.classList.toggle("on",on);
+    var b=li.querySelector(".xtog");if(b)b.textContent=on?"↺ Not cracked":"🔓 Assume cracked";});
   each("[data-xi]",function(li){var i=li.getAttribute("data-xi");li.classList.toggle("on",!!XC[i]);
     var b=li.querySelector(".xtog");if(b)b.textContent=XC[i]?"✓ Undo":"✂ Apply";});
   var m=$("xmini");if(m)m.innerHTML='Exposure <b class="'+(zero?"zero":"")+'">'+p+'%</b>'+(cuts?' <span class="muted">('+plural(cuts,"cut")+', from '+X.percent+'%)</span>':'');
@@ -773,7 +802,30 @@ function xItem(c,i,kind){
   var right=kind==="plan"?(c.users_after===0?'<span class="xn" style="color:var(--green)">→ 0 left</span>':'<span class="xn">→ '+fmt(c.users_after)+' left</span>')
     :'<span class="xn">−'+fmt(c.users_cut_off)+' users</span>';
   return '<li'+(c.xi!=null?' data-xi="'+c.xi+'"':'')+'>'+(c.xi!=null?'<button type="button" class="xtog" data-xcut="'+c.xi+'">✂ Apply</button>':'')
-    +'<div class="xf">'+(kind==="plan"?'<b>'+(i+1)+'.</b> ':'')+esc(c.fix)+'<div class="muted small">'+esc(c.effect||"")+'</div></div>'+right+'</li>';
+    +'<div class="xf">'+(kind==="plan"?'<b>'+(i+1)+'.</b> ':'')+esc(c.fix)+(c.effort?' '+effBadge(c.effort):'')+'<div class="muted small">'+esc(c.effect||"")+'</div></div>'+right+'</li>';
+}
+function crackedCard(){
+  if(!CK||!X||!XG)return "";
+  var h='<div class="card ck" id="ckcard"><div class="lab">If cracked · one password away</div><p>'+esc(CK.summary)+'</p>';
+  if(CK.accounts.length){h+='<ul class="cklist">'+CK.accounts.map(function(a,i){
+      return '<li data-ck="'+i+'"><button type="button" class="xtog" data-crack="'+i+'">🔓 Assume cracked</button><div><b>'+esc(a.account)+'</b> '
+        +(a.tier0?'is Tier-0 itself':'reaches the target in '+plural(a.hops,"step"))
+        +(a.after_plan?' <span class="tag amber">still open after the plan</span>':'')
+        +'<div class="muted small">'+esc(a.facts.join(", ").replace(/^p/,"P"))+'. Ticket: '+esc(a.requested_by)+'.</div><div class="small">Fix: '+esc(a.fix)+'</div></div></li>';}).join("")+'</ul>';
+    if(CK.total>CK.accounts.length)h+='<p class="muted small">+'+(CK.total-CK.accounts.length)+' more in the JSON.</p>';}
+  return h+'<p class="muted small">Not counted as exposure: the directory doesn&#39;t say whether a password is weak. Assume one cracked and watch the number above.</p></div>';
+}
+function historyCard(){
+  var H=D.history||[];if(!H.length)return "";
+  var W=520,T=190,L=44,R=30,B=34,P=28,n=H.length,x=function(i){return n===1?(L+W-R)/2:L+P+i*(W-L-R-P)/(n-1);},
+    y=function(p){return 24+(100-p)*(T-24-B)/100;},step=Math.max(1,Math.ceil(n/6));
+  var h='<div class="card" id="histcard" style="margin:16px 0"><div class="lab">Exposure over time</div><svg class="hist" viewBox="0 0 '+W+' '+T+'" role="img" aria-label="Exposed users per collection">';
+  [0,50,100].forEach(function(p){h+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(p)+'" y2="'+y(p)+'" stroke="#27272c"/><text x="'+(L-8)+'" y="'+(y(p)+4)+'" text-anchor="end">'+p+'%</text>';});
+  h+='<polyline fill="none" stroke="#E4002B" stroke-width="3" points="'+H.map(function(r,i){return x(i).toFixed(1)+","+y(r.percent).toFixed(1);}).join(" ")+'"/>';
+  H.forEach(function(r,i){var last=i===n-1,show=last||(i%step===0&&n-1-i>=step/2);
+    h+='<circle cx="'+x(i).toFixed(1)+'" cy="'+y(r.percent).toFixed(1)+'" r="4.5" fill="'+(r.percent?"#ff2d52":"#3fae6a")+'"><title>'+esc(r.date)+': '+fmt(r.users_exposed)+' of '+fmt(r.users_total)+'</title></circle>';
+    if(show)h+='<text class="v" x="'+x(i).toFixed(1)+'" y="'+(y(r.percent)-11).toFixed(1)+'" text-anchor="middle">'+fmt(r.users_exposed)+'</text><text x="'+x(i).toFixed(1)+'" y="'+(T-10)+'" text-anchor="middle">'+esc(r.date.slice(0,n>1?7:10))+'</text>';});
+  return h+'</svg><p class="muted small">Exposed users per collection. The history file keeps counts and dates only.</p></div>';
 }
 function exposureCard(){
   if(!X||!XG)return "";
@@ -807,7 +859,7 @@ function quickWinsCard(){
   return h+'</ol>'+(qw.length>5?'<a href="#" class="small" data-qwall="1">All '+qw.length+' Quick Wins →</a>':'<a href="#" class="small" data-qwall="1">Track them in Findings →</a>')+'</div>';
 }
 (function(){
-  var m=D.meta,h=quickWinsCard()+exposureCard()+'<div class="grid">';
+  var m=D.meta,h=quickWinsCard()+exposureCard()+crackedCard()+historyCard()+'<div class="grid">';
   h+='<div class="card"><div class="lab">Risk summary</div><table>';
   SEV.forEach(function(s){h+='<tr><td>'+pill(s)+'</td><td>'+(m.counts[s]||0)+'</td></tr>';});
   h+='</table>';
@@ -1129,7 +1181,8 @@ document.addEventListener("click",function(ev){
   if((b=t.closest("[data-xcut]"))){ev.preventDefault();xToggle(+b.getAttribute("data-xcut"));return;}
   if((b=t.closest("[data-xall]"))){ev.preventDefault();(X.plan?X.plan.changes:[]).forEach(function(c){if(c.xi!=null)XC[c.xi]=true;});
     xToggle(null);xRender();if($("v-paths").classList.contains("active")){drawGraph();renderInspector();}return;}
-  if((b=t.closest("[data-xreset]"))){ev.preventDefault();XC={};xRender();if($("v-paths").classList.contains("active")){drawGraph();renderInspector();}return;}
+  if((b=t.closest("[data-crack]"))){ev.preventDefault();var ci=b.getAttribute("data-crack");XK[ci]=!XK[ci];xRender();return;}
+  if((b=t.closest("[data-xreset]"))){ev.preventDefault();XC={};XK={};xRender();if($("v-paths").classList.contains("active")){drawGraph();renderInspector();}return;}
 });
 var _rt;window.addEventListener("resize",function(){clearTimeout(_rt);_rt=setTimeout(function(){
   if($("v-paths").classList.contains("active"))drawGraph();},120);});

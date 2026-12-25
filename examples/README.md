@@ -74,7 +74,7 @@ The same report runs on the website as the
 
 # Example dataset — `karnak-lab` (domain exposure)
 
-A **synthetic** 1,245-user domain (`KARNAK.LAB`) in SharpHound JSON, plus a
+A **synthetic** 1,246-user domain (`KARNAK.LAB`) in SharpHound JSON, plus a
 Certipy export in `adcs/`. Every name, SID and host is invented. It exists to
 show **domain exposure**: how many users can reach Tier-0, and the fewest
 changes that take that to zero.
@@ -94,6 +94,7 @@ horuseye --bloodhound examples/karnak-lab --certipy examples/karnak-lab/adcs/kar
 | `IT-SUPPORT` is local admin on all 300 workstations; `ADM-RAMSES` (Domain Admin) is signed in to `WS-0142` | 120 IT-Support members |
 | `HELPDESK` can reset `SVC-BACKUP`'s password; `SVC-BACKUP` can DCSync | 40 helpdesk members, and SVC-BACKUP |
 | `GPO-EDITORS` can edit `DC SECURITY BASELINE`, linked to the Domain Controllers OU | 8 GPO editors |
+| `SVC-SCCM`: a Domain Admin with an SPN and a password from 2017 | no one yet: it is one cracked password away, so it is shown under "If cracked", not counted |
 
 Expected exposure: **1,211 of 1,211 users (100%)**, and four changes take it to
 zero (165 → 49 → 8 → 0 users left). Open `karnak.html`, press ✂ Apply on each

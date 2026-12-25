@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-HorusEye v2.5: AI-Powered Active Directory Attack Platform
+HorusEye v2.6: AI-Powered Active Directory Attack Platform
 Author: Omar Tamer 🇪🇬
 """
 
@@ -36,7 +36,7 @@ BANNER = r"""
  ██╔══██║██║   ██║██╔══██╗██║   ██║╚════██║
  ██║  ██║╚██████╔╝██║  ██║╚██████╔╝███████║
  ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝[/bold red][bold white]
- ███████╗██╗   ██╗███████╗  [bold red]v2.5[/bold red]
+ ███████╗██╗   ██╗███████╗  [bold red]v2.6[/bold red]
  ██╔════╝╚██╗ ██╔╝██╔════╝
  █████╗   ╚████╔╝ █████╗
  ██╔══╝    ╚██╔╝  ██╔══╝
@@ -46,7 +46,7 @@ BANNER = r"""
 EYE = r"""[bold yellow]
        .^.
       /|||\ 
-     / ||| \     [bold white]𓂀  HorusEye v2.5  𓂀[/bold white]
+     / ||| \     [bold white]𓂀  HorusEye v2.6  𓂀[/bold white]
     /  𓂀  \    [bold red]🇪🇬 Omar Tamer — Egypt[/bold red]
    /________\\[/bold yellow]"""
 
@@ -89,11 +89,11 @@ def main():
     print_banner()
 
     parser = argparse.ArgumentParser(
-        description="HorusEye v2.5 𓂀: AI-Powered AD Attack Platform by Omar Tamer 🇪🇬",
+        description="HorusEye v2.6 𓂀: AI-Powered AD Attack Platform by Omar Tamer 🇪🇬",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  𓂀  HorusEye v2.5: Usage Examples
+  𓂀  HorusEye v2.6: Usage Examples
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   [Full Interactive Mode]
@@ -213,6 +213,9 @@ def main():
     g8.add_argument("--report",      metavar="FILE")
     g8.add_argument("--json",        metavar="FILE")
     g8.add_argument("--csv",         metavar="FILE", help="Spreadsheet export: one row per finding (severity, effort, Quick Win, fix, status, notes)")
+    g8.add_argument("--fix-script",  metavar="FILE.ps1", help="Write a reviewable PowerShell script for the recommended fixes (dry run by default, with backup and rollback). HorusEye never runs it")
+    g8.add_argument("--history",     metavar="FILE", help="Keep exposure per collection in FILE and show the trend (counts and dates only)")
+    g8.add_argument("--collected",   metavar="YYYY-MM-DD", help="Date the data was collected, for --history and password age (default: today)")
     g8.add_argument("--status",      metavar="FILE", help="Remediation status file (horuseye-status.json from the explorer) to merge into every output")
     g8.add_argument("--markdown",    metavar="FILE", help="Export Markdown report with Mermaid attack-path diagrams")
     g8.add_argument("--explorer",    metavar="FILE", help="Export the interactive offline HTML explorer (dashboard + graph + findings)")
@@ -462,6 +465,39 @@ def render_status(summary, path):
     console.print()
 
 
+def render_if_cracked(c, limit=8):
+    """Roastable accounts that lead to the targets. Shown apart from exposure:
+    these need a password to fall, so they are not routes."""
+    if not c or not c.get("roastable"):
+        return
+    from horuseye.core.crack import summary
+    console.print(Rule("[bold yellow][ 𓂀 IF CRACKED: one password away ][/bold yellow]"))
+    console.print(f"\n  {escape(summary(c))}")
+    hot = [a for a in c["accounts"] if a["reaches_target"]]
+    for a in hot[:limit]:
+        where = ("is Tier-0 itself" if a["tier0"] else
+                 f"reaches it in {a['hops']} step{'s' if a['hops'] != 1 else ''}")
+        tail = "  [bold red]still open after the plan[/bold red]" if a["after_plan"] else ""
+        console.print(f"  [bold yellow]●[/bold yellow] [bold]{escape(a['account'])}[/bold] {where}{tail}")
+        console.print(f"    [dim]{escape(', '.join(a['facts']).replace('p', 'P', 1))}. Ticket: {escape(a['requested_by'])}.[/dim]")
+        console.print(f"    [green]✂[/green] {escape(a['fix'])}")
+    if len(hot) > limit:
+        console.print(f"  [dim]+{len(hot) - limit} more in the reports.[/dim]")
+    console.print("  [dim]Not counted as exposure: the directory doesn't say whether a password "
+                  "is weak.[/dim]\n")
+
+
+def render_history(runs, path):
+    from horuseye.core.history import trend
+    console.print(Rule("[bold cyan][ 𓂀 EXPOSURE OVER TIME ][/bold cyan]"))
+    console.print()
+    for r in runs[-10:]:
+        color = "red" if r["percent"] >= 25 else ("yellow" if r["percent"] else "green")
+        console.print(f"  {r['date']}  [{color}]{_bar(r['percent'], 24)}[/{color}] "
+                      f"{r['users_exposed']:,} of {r['users_total']:,} ({r['percent']:g}%)")
+    console.print(f"  [bold]{escape(trend(runs))}[/bold]  [dim]{escape(str(path))}[/dim]\n")
+
+
 def render_exposure(x):
     """Print the domain-wide exposure: who can reach the targets, and the
     fewest changes that bring it to zero."""
@@ -489,7 +525,8 @@ def render_exposure(x):
             left = c["users_after"]
             tail = ("[bold green]→ 0 users left[/bold green]" if left == 0
                     else f"[dim]→ {_users(left)} left[/dim]")
-            console.print(f"    [green]✂ {i}.[/green] {escape(c['fix'])}  {tail}")
+            effort = f"  [dim]effort {c['effort']}[/dim]" if c.get("effort") else ""
+            console.print(f"    [green]✂ {i}.[/green] {escape(c['fix'])}  {tail}{effort}")
     elif x.get("plan_note"):
         console.print(f"\n  [yellow]{escape(x['plan_note'])}[/yellow]")
     if x.get("top_fixes"):
@@ -685,6 +722,18 @@ def run_main_analysis(args, config, claude_key):
     keep = _keep_list(args)
     g = AttackGraph(domain_data)
     exposure = g.exposure(targets=targets, keep=keep)
+    from horuseye.core import history as history_mod
+    from horuseye.core.crack import if_cracked
+    collected = getattr(args, "collected", None) or (_fixed_timestamp() or datetime.now().isoformat())[:10]
+    try:
+        datetime.strptime(collected, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError(f"--collected needs a date like 2026-12-25, got {collected!r}")
+    cracked = if_cracked(domain_data, g, exposure, targets=targets, when=collected)
+    # Read the history before anything is written, so a bad file stops the run early.
+    history_file, tier = getattr(args, "history", None), exposure.get("targets") or ["Tier-0"]
+    if history_file:
+        history_mod.load(history_file, domain_data.get("domain") or "", tier)
     wins = triage(scored, domain_data, g, exposure, targets=targets, keep=keep)
 
     # ── Print results ────────────────────────────────────────────────────
@@ -705,6 +754,13 @@ def run_main_analysis(args, config, claude_key):
     reporter.exposure = exposure
     reporter.keep = keep
     render_exposure(reporter.exposure)
+    reporter.cracked = cracked
+    render_if_cracked(cracked)
+    if history_file:
+        reporter.history = history_mod.record(
+            history_file, domain_data.get("domain") or "", tier,
+            history_mod.entry(collected, scored, exposure, cracked))
+        render_history(reporter.history, history_file)
 
     # Reports carry the remediation impact and options; the explorer also
     # needs the paths, and a retest diff compares them. Compute quietly if the
@@ -718,6 +774,10 @@ def run_main_analysis(args, config, claude_key):
         reporter.remediation = g.remediation_impact(owned=owned, targets=targets,
                                                     max_paths=max(1, args.max_paths), keep=keep)
         reporter.remediation_plans = g.remediation_plans(owned=owned, targets=targets, keep=keep)
+        from horuseye.core.effort import EffortContext, rate_changes
+        effort_ctx = EffortContext(domain_data, g)
+        for p in reporter.remediation_plans:
+            rate_changes(p["changes"], effort_ctx)
         reporter.conditional_paths = [g.describe(p) for p in
                                       g.conditional_paths(owned=owned, targets=targets,
                                                           max_paths=max(1, args.max_paths))]
@@ -786,6 +846,14 @@ def run_main_analysis(args, config, claude_key):
     if args.markdown:
         reporter.export_markdown(args.markdown)
         console.print(f"[green]📝 Markdown → [cyan]{args.markdown}[/cyan][/green]")
+    if getattr(args, "fix_script", None):
+        from horuseye import __version__
+        from horuseye.reports.fix_script import build_script
+        script = build_script(domain_data, g, exposure, wins, reporter.generated_at, f"v{__version__}")
+        with open(args.fix_script, "w", encoding="utf-8", newline="") as fh:
+            fh.write(script)
+        console.print(f"[green]🔧 Fix script → [cyan]{escape(args.fix_script)}[/cyan][/green] "
+                      f"[dim](dry run by default; read it and test it in a lab first)[/dim]")
     if getattr(args, "csv", None):
         reporter.export_csv(args.csv)
         console.print(f"[green]📊 CSV → [cyan]{args.csv}[/cyan][/green]")

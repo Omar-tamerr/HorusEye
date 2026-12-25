@@ -112,7 +112,8 @@ EXPOSURE_MODELED = [
     "ADCS ESC1, ESC2, ESC3, ESC4, ESC6, ESC7, ESC8, ESC11, ESC15 (Certipy)",
 ]
 EXPOSURE_NOT_MODELED = [
-    "Kerberoastable and AS-REP roastable accounts (they need a crackable password)",
+    "Kerberoastable and AS-REP roastable accounts (they need a crackable password; "
+    "shown separately as \"if cracked\")",
     "ADCS ESC5, ESC9, ESC10, ESC12, ESC13, ESC14, ESC16",
     "domain and forest trusts",
     "GPO security filtering and WMI filters",
