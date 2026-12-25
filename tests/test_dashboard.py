@@ -317,6 +317,17 @@ def test_other_websites_cannot_read_or_change_anything(web):
         assert web.ask("POST", "/api/upload?name=a.json", b"{}", **bad)[0] == 403
 
 
+def test_a_refused_upload_still_gets_the_reason(web):
+    # Closing with unread data makes Windows drop the reply: the page then shows
+    # a connection error instead of what is wrong.
+    big = b"x" * (3 << 20)
+    for _ in range(15):
+        code, head, raw = web.ask("POST", "/api/upload?name=a.json", big, Origin="http://evil.example")
+        assert code == 403 and head["Connection"] == "close" and json.loads(raw)["error"]
+        code, _, raw = web.ask("POST", "/api/upload?c=nope&name=a.json", big)
+        assert code == 400 and json.loads(raw)["error"]
+
+
 def test_page_headers_and_no_outside_requests(web):
     code, head, body = web.ask("GET", "/")
     assert code == 200 and head["Content-Security-Policy"] == CSP and head["Cache-Control"] == "no-store"

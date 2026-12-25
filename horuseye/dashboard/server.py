@@ -17,7 +17,9 @@ import hmac
 import json
 import os
 import secrets
+import socket
 import tempfile
+import time
 import traceback
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -277,12 +279,26 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def _json(self, code: int, doc):
-        self._send(code, json.dumps(doc, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+    def _json(self, code: int, doc, headers: Dict = None):
+        self._send(code, json.dumps(doc, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8", headers)
 
     def _refuse(self, code: int, why: str):
         self.close_connection = True                  # an unread body must not become the next request
-        self._json(code, {"error": why})
+        self._json(code, {"error": why}, {"Connection": "close"})
+        if self.command == "POST":
+            self._drain()
+
+    def _drain(self, seconds: float = 10):
+        """Read and drop what the browser is still sending. Closing with unread
+        data makes Windows throw away the reply, and with it the reason."""
+        end = time.monotonic() + seconds
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            self.connection.settimeout(1)
+            while time.monotonic() < end and self.rfile.read1(1 << 16):
+                pass
+        except (OSError, ValueError):
+            pass
 
     # ── Checks ───────────────────────────────────────────────────────────────
     def _host_ok(self) -> bool:

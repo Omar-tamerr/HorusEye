@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- The dashboard on Windows could show a connection error instead of the reason
+  when it refused a file.
+
 ## [3.0.1] - 2026-12-25
 
 ### Fixed
