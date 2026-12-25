@@ -11,19 +11,17 @@ Back to the [README](../README.md). For the browser version, see the [dashboard 
 CLI tool* HorusEye orchestrates rather than a library it imports.
 
 ```bash
+# Option A: install as a command (recommended, also on Kali and Debian)
+pipx install git+https://github.com/Omar-tamerr/HorusEye
+
+# Option B: run from a copy of the source
 git clone https://github.com/Omar-tamerr/HorusEye
 cd HorusEye
-
-# Option A — install as a command (recommended)
-pip install -e .          # adds the `horuseye` command to your PATH
-
-# Option B — run in place
-pip install -r requirements.txt
-python3 horuseye.py --help
+python3 -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -e .
 ```
 
-> On Kali/Debian with an externally-managed Python, add `--break-system-packages`
-> to the `pip` call, or install into a virtualenv / via `pipx`.
+To update an installation made with option A, run `pipx reinstall horuseye`.
 
 **External toolchain (optional — only for the offense features).** Detection and
 scoring work with no external tools at all. The modules that *execute* against a
