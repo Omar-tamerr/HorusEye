@@ -75,20 +75,32 @@ class PrincipalIndex:
         data = domain_data or {}
         self.domain = (data.get("domain") or "").upper()
         self.privileged: Set[str] = set()
+        self.dcs: Set[str] = set()
         for u in data.get("users", []):
             if u.get("admincount"):
                 self.privileged.add(norm(u.get("name", "")))
         for g in data.get("groups", []):
             gname = (g.get("name", "") or "").upper()
+            if norm(gname) == "DOMAIN CONTROLLERS":
+                self.dcs.update(norm(m) for m in g.get("members", []) or [])
             if g.get("admincount") or any(t in gname for t in TIER0_GROUPS):
                 self.privileged.add(norm(g.get("name", "")))
                 for member in g.get("members", []) or []:
                     self.privileged.add(norm(member))
+        # Accounts and groups the user marked as Tier-0 themselves.
+        for name in data.get("tier0_extra", []) or []:
+            self.privileged.add(norm(name))
         self.privileged.discard("")
+        self._class: Dict[str, str] = {}       # the sets above don't change after this
 
     # ── Queries ──────────────────────────────────────────────────────────────
     def is_privileged(self, name: str) -> bool:
         return norm(name) in self.privileged
+
+    def is_dc(self, name: str) -> bool:
+        """A member of Domain Controllers, where unconstrained delegation is
+        how Active Directory works rather than a mistake."""
+        return norm(name) in self.dcs
 
     def is_domain_object(self, name: str) -> bool:
         return bool(self.domain) and (name or "").strip().upper() == self.domain
@@ -105,6 +117,12 @@ class PrincipalIndex:
                 or (_is_domain_sid(raw) and raw.endswith(_EXPECTED_REPLICATOR_RIDS)))
 
     def classify(self, name: str) -> str:
+        """``noise``, ``tier0``, ``broad`` or ``normal``."""
+        if name not in self._class:
+            self._class[name] = self._classify(name)
+        return self._class[name]
+
+    def _classify(self, name: str) -> str:
         raw = (name or "").strip().upper()
         n = norm(name)
         if not raw or n in _NOISE_NAMES or _sid_match(raw, _NOISE_SIDS):

@@ -30,6 +30,8 @@ def parse_all_sources(args, console, animated_task):
         "rbcd":         [],   # {principal, computer} — RBCD already configured
         "sid_history":  [],   # {principal, target}
         "containers":   [],   # domains / OUs / containers with GPO links
+        "remote_access": [],  # {principal, computer, type} — RDP, WinRM, DCOM
+        "acl_protected": [],  # objects with permission inheritance turned off
         "raw_sources":  [],
     }
 
@@ -38,15 +40,19 @@ def parse_all_sources(args, console, animated_task):
     # ── BloodHound ─────────────────────────────────────────────────────────────
     if getattr(args, "bloodhound", None):
         animated_task("Parsing BloodHound", ["Users", "Groups", "ACLs", "Sessions", "Graph"], "cyan")
-        d = BloodHoundParser(args.bloodhound).parse()
+        d = BloodHoundParser(args.bloodhound, getattr(args, "keep_objects", False)).parse()
         for k in ["users", "groups", "computers", "acls", "sessions", "gpos", "trusts",
                   "local_admins", "delegation_targets", "rbcd", "sid_history",
-                  "containers"]:
+                  "containers", "remote_access", "acl_protected"]:
             domain_data[k].extend(d.get(k, []))
         domain_data["spns"].extend(d.get("spns", []))
         domain_data["asrep_users"].extend(d.get("asrep_users", []))
         domain_data["domain_sid"] = (d.get("domain_sids") or {}).get(
             str(domain_data.get("domain") or "").upper(), "")
+        domain_data["adcs"] = d.get("adcs") or {}
+        if "objects" in d:
+            domain_data["objects"] = d["objects"]
+            domain_data["domain_sids"] = d.get("domain_sids") or {}
         domain_data["raw_sources"].append("bloodhound")
         console.print(
             f"  [dim]└─ {len(d.get('users', []))} users, "
@@ -144,11 +150,11 @@ def parse_all_sources(args, console, animated_task):
         domain_data["raw_sources"].append("manual")
 
     # ── Deduplicate users ──────────────────────────────────────────────────────
-    seen, unique = [], []
+    seen, unique = set(), []
     for u in domain_data["users"]:
         n = u.get("name", "")
         if n and n not in seen:
-            seen.append(n)
+            seen.add(n)
             unique.append(u)
     dropped = len(domain_data["users"]) - len(unique)
     domain_data["users"] = unique

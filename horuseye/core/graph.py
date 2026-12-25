@@ -109,6 +109,7 @@ EXPOSURE_MODELED = [
     "AllExtendedRights, AddKeyCredentialLink, WriteSPN)", "password reset", "add member",
     "local admin", "sessions", "DCSync", "unconstrained, constrained and resource-based delegation",
     "SID history", "LAPS and gMSA password readers", "GPOs applied through OU links",
+    "control of an OU and what is inside it",
     "ADCS ESC1, ESC2, ESC3, ESC4, ESC6, ESC7, ESC8, ESC11, ESC15 (Certipy)",
 ]
 EXPOSURE_NOT_MODELED = [
@@ -134,6 +135,164 @@ class Edge:
         self.kind, self.evidence, self.note = kind, tuple(evidence), note
 
 
+class _Flow:
+    """The control graph as a flow network, for minimum cuts. ``run`` pushes
+    flow until no route is left or the limit is passed. ``boosted`` runs again
+    with more relationships off-limits, starting from the flow already found,
+    then puts everything back, so many "what if this must stay" questions
+    share one network."""
+
+    def __init__(self, graph: "AttackGraph", starts, goals, protected, limit: int):
+        self.limit, self.big, self.flow = limit, limit + 1, 0
+        self.net: Dict = {}
+        self.by_key: Dict[tuple, list] = {}
+        self.log: Optional[list] = None
+        # Relationships that can't lead to a target never carry flow or end up
+        # in a cut, so only the live part of the graph is built.
+        into: Dict[str, List[str]] = {}
+        for u, edges in graph.adj.items():
+            if u not in goals:
+                for e in edges:
+                    if e.trust not in _CONDITIONAL_TRUST:
+                        into.setdefault(e.dst, []).append(u)
+        live, q = set(goals), deque(goals)
+        while q:
+            for u in into.get(q.popleft(), ()):
+                if u not in live:
+                    live.add(u)
+                    q.append(u)
+        for st in sorted(starts):
+            self._arc(_SOURCE, st, self.big)
+        for g in sorted(goals):
+            self._arc(g, _SINK, self.big)
+        for u in sorted(live):
+            if u in goals:
+                continue                       # nothing past a target matters
+            for e in graph.adj.get(u, ()):
+                if e.dst not in live or e.trust in _CONDITIONAL_TRUST:
+                    continue                   # unproven steps aren't routes to cut
+                key = graph.edge_key(e)
+                if key not in self.by_key:     # duplicate rows are one relationship
+                    self.by_key[key] = self._arc(u, e.dst, self.big if protected(e) else 1, e)
+
+    def _arc(self, u, v, cap, edge=None) -> list:
+        fwd, rev = [v, cap, None, edge], [u, 0, None, None]
+        fwd[2], rev[2] = rev, fwd
+        self.net.setdefault(u, []).append(fwd)
+        self.net.setdefault(v, []).append(rev)
+        return fwd
+
+    def _push(self, arc: list, amount: int) -> None:
+        arc[1] -= amount
+        arc[2][1] += amount
+        if self.log is not None:
+            self.log.append((arc, amount))
+
+    def run(self) -> bool:
+        """True when the maximum flow is within the limit (Edmonds-Karp)."""
+        net = self.net
+        while self.flow <= self.limit:
+            prev = {_SOURCE: None}
+            q = deque([_SOURCE])
+            while q and _SINK not in prev:
+                for a in net.get(q.popleft(), ()):
+                    if a[1] > 0 and a[0] not in prev:
+                        prev[a[0]] = a
+                        q.append(a[0])
+            if _SINK not in prev:
+                return True
+            path, v = [], _SINK
+            while v != _SOURCE:
+                a = prev[v]
+                path.append(a)
+                v = a[2][0]
+            push = min(a[1] for a in path)
+            for a in path:
+                self._push(a, push)
+            self.flow += push
+        return False
+
+    def cut(self, side: str) -> List[Edge]:
+        """The minimum cut nearest the start (``"source"``) or the targets."""
+        net, source = self.net, side == "source"
+        first = _SOURCE if source else _SINK
+        reach, q = {first}, deque([first])
+        while q:
+            for a in net.get(q.popleft(), ()):
+                if (a if source else a[2])[1] > 0 and a[0] not in reach:
+                    reach.add(a[0])
+                    q.append(a[0])
+        if source:
+            return [a[3] for u in reach for a in net.get(u, ())
+                    if a[3] is not None and a[0] not in reach]
+        return [a[2][3] for v in reach for a in net.get(v, ())
+                if a[2][3] is not None and a[0] not in reach]
+
+    def boosted(self, keys, side: str) -> Optional[List[Edge]]:
+        """The cut when the relationships in ``keys`` can't be removed either."""
+        if self.flow > self.limit:
+            return None                        # keeping more only needs more changes
+        flow, raised = self.flow, []
+        self.log = []
+        for k in keys:
+            a = self.by_key.get(k)
+            if a is not None and a[1] + a[2][1] < self.big:
+                raised.append(a)
+                a[1] += self.big - 1
+        out = self.cut(side) if self.run() else None
+        for a, amount in reversed(self.log):
+            a[1] += amount
+            a[2][1] -= amount
+        for a in raised:
+            a[1] -= self.big - 1
+        self.flow, self.log = flow, None
+        return out
+
+
+class _Routes:
+    """Who can reach the targets once ``banned`` relationships are gone, kept
+    with a shortest-route tree. ``lost`` then answers "and without these too?"
+    by looking only at the part of the tree that hung on them."""
+
+    def __init__(self, graph: "AttackGraph", goals: Set[str], banned=frozenset()):
+        self.graph, self.banned = graph, frozenset(banned)
+        self.parent: Dict[str, Edge] = {}
+        self.order: List[str] = []
+        self.reach = graph._can_reach(goals, banned_edges=self.banned, parent=self.parent, order=self.order)
+        self.children: Dict[str, List[str]] = {}
+        for n, e in self.parent.items():
+            self.children.setdefault(e.dst, []).append(n)
+
+    def lost(self, keys) -> Set[str]:
+        """The nodes left without a route when ``keys`` are removed as well."""
+        g, parent = self.graph, self.parent
+        stack = [k[0] for k in keys if k[0] in parent and g.edge_key(parent[k[0]]) == k]
+        cut: Set[str] = set()
+        while stack:
+            n = stack.pop()
+            if n not in cut:
+                cut.add(n)
+                stack.extend(self.children.get(n, ()))
+        if not cut:
+            return cut
+        gone = self.banned.union(keys)
+
+        def usable(e):
+            return (e.trust not in _CONDITIONAL_TRUST and e.kind != "implicit"
+                    and g.edge_key(e) not in gone)
+
+        q = deque(n for n in cut if any(e.dst in self.reach and e.dst not in cut and usable(e)
+                                        for e in g.adj.get(n, ())))
+        cut.difference_update(q)
+        radj = g._reverse()
+        while q:                               # another way round brings the ones behind back too
+            for e in radj.get(q.popleft(), ()):
+                if e.src in cut and usable(e):
+                    cut.discard(e.src)
+                    q.append(e.src)
+        return cut
+
+
 class AttackGraph:
     def __init__(self, domain_data: Dict):
         self.data = domain_data or {}
@@ -146,6 +305,8 @@ class AttackGraph:
         self.vantages: Set[str] = set()        # assessment vantages from a web app import
         self.meta: Dict[tuple, Dict] = {}      # edge_key -> extra facts (ADCS template, CA)
         self._radj: Optional[Dict[str, List[Edge]]] = None   # reverse adjacency, lazily
+        self._sets: Dict[str, Set[str]] = {}   # nodes, Tier-0 and broad groups, found once
+        self._scopes: Dict[tuple, Dict] = {}   # goals, users and routes per set of targets
         self._build()
 
     # ── Construction ────────────────────────────────────────────────────────
@@ -223,7 +384,7 @@ class AttackGraph:
                     self._edge(p, self.domain_node, "DCSync", "replicate domain secrets")
 
         for c in self._dicts(d.get("computers")):
-            if c.get("unconstrained_delegation"):
+            if c.get("unconstrained_delegation") and not self.idx.is_dc(c.get("name", "")):
                 self._edge(c.get("name", ""), self.domain_node, "Unconstrained",
                            "coerce a DC, capture its TGT", src_is_computer=True)
         for dt in self._dicts(d.get("delegation_targets")):
@@ -236,6 +397,7 @@ class AttackGraph:
             self._edge(h.get("principal", ""), h.get("target", ""), "HasSIDHistory",
                        "SID history")
         self._gpo_links()
+        self._ou_contents()
         self._adcs()
         for app in self._dicts(d.get("webapps")):
             self._webapp(app)
@@ -281,6 +443,38 @@ class AttackGraph:
                                    dst_is_computer=(ctype == "computer"),
                                    trust="inferred", kind="policy",
                                    note="Security filtering and WMI filters aren't in the data.")
+
+    def _ou_contents(self):
+        """Control of an OU or container is control of what is inside it: a
+        permission set there is inherited below. Accounts protected by
+        AdminSDHolder (adminCount) and objects with inheritance turned off are
+        left out. Only OUs someone can control are expanded."""
+        d = self.data
+        conts = {norm(c["name"]): c for c in self._dicts(d.get("containers"))
+                 if c.get("name") and str(c.get("kind") or "").lower() != "domain"}
+        if not conts:
+            return
+        fixed = {norm(n) for n in d.get("acl_protected") or [] if n}
+        fixed |= {norm(o.get("name", "")) for k in ("users", "groups") for o in self._dicts(d.get(k))
+                  if o.get("admincount")}
+        stack = [norm(a.get("target", "")) for a in self._dicts(d.get("acls"))
+                 if norm(a.get("target", "")) in conts
+                 and (a.get("right") or "").strip().lower() in _TAKEOVER_RIGHTS
+                 and self.idx.classify(a.get("principal", "")) not in ("noise", "tier0")]
+        seen = set(stack)
+        while stack:
+            c = conts[stack.pop()]
+            for child in c.get("children") or []:
+                name = child.get("name") if isinstance(child, dict) else None
+                if not name or norm(name) in fixed:
+                    continue
+                self._edge(c["name"], name, "Contains", "permissions set on the OU are inherited by what is inside",
+                           dst_is_computer=str(child.get("type") or "").lower() == "computer",
+                           trust="inferred", kind="policy",
+                           note="Not true for an object whose inheritance is turned off.")
+                if norm(name) in conts and norm(name) not in seen:
+                    seen.add(norm(name))
+                    stack.append(norm(name))
 
     @staticmethod
     def _cert_principal(raw: str) -> str:
@@ -360,7 +554,9 @@ class AttackGraph:
 
     # ── Goal / start sets ─────────────────────────────────────────────────────
     def _all_nodes(self) -> Set[str]:
-        return self.adj.keys() | {e.dst for edges in self.adj.values() for e in edges}
+        if "nodes" not in self._sets:
+            self._sets["nodes"] = self.adj.keys() | {e.dst for edges in self.adj.values() for e in edges}
+        return self._sets["nodes"]
 
     def goal_nodes(self, targets: Optional[List[str]] = None) -> Set[str]:
         """Default goals are Tier-0 (+ the domain). ``targets`` overrides with an
@@ -369,11 +565,10 @@ class AttackGraph:
             # Explicit critical assets; a target absent from the graph simply
             # yields no path rather than an error.
             return {norm(t) for t in targets if t}
-        goals = {self.domain_node}
-        for n in self._all_nodes():
-            if self.idx.is_tier0_target(self.display.get(n, n)):
-                goals.add(n)
-        return goals
+        if "goals" not in self._sets:
+            self._sets["goals"] = {self.domain_node} | {
+                n for n in self._all_nodes() if self.idx.is_tier0_target(self.display.get(n, n))}
+        return set(self._sets["goals"])
 
     def start_nodes(self, owned: Optional[List[str]] = None) -> Set[str]:
         """``owned`` if given; otherwise broad groups (any domain user) plus
@@ -382,8 +577,7 @@ class AttackGraph:
             starts = {norm(o) for o in owned if o}
             self._implicit_broad(starts)
             return starts
-        nodes = self._all_nodes()
-        return {n for n in nodes if norm(self.display.get(n, n)) in BROAD_NAMES} | self.vantages
+        return self._broad_nodes() | self.vantages
 
     def _implicit_broad(self, starts: Set[str]):
         """An owned account also holds what Domain Users / Authenticated Users /
@@ -392,7 +586,7 @@ class AttackGraph:
         open to every user are found from the foothold too. It is a fact, not
         a fix: never proposed for removal."""
         broad = sorted(b for b in self._broad_nodes() if self.adj.get(b))
-        added = False
+        known, new = self._all_nodes(), False
         for s in sorted(starts):
             if s in broad:
                 continue
@@ -402,9 +596,12 @@ class AttackGraph:
                     self.adj.setdefault(s, []).insert(0, Edge(
                         s, b, "MemberOf", "every domain user is a member", "observed", kind="implicit"))
                     self.display.setdefault(s, s)
-                    added = True
-        if added:
-            self._radj = None
+                    new = new or s not in known
+        # These steps never count as routes in the reverse search, and the broad
+        # groups are starts of their own there, so only a new node matters.
+        if new:
+            self._sets.clear()
+            self._scopes.clear()
 
     # ── Pathfinding ────────────────────────────────────────────────────────────
     def shortest_paths(self, owned: Optional[List[str]] = None,
@@ -634,75 +831,8 @@ class AttackGraph:
         can't be cut). ``side`` picks, among the minimum cuts, the one closest
         to the foothold (``"source"``) or to the targets (``"sink"``). None if
         every cut needs more than ``limit`` changes or a protected one."""
-        big = limit + 1
-        net: Dict = {}
-
-        def arc(u, v, cap, edge=None):
-            fwd, rev = [v, cap, None, edge], [u, 0, None, None]
-            fwd[2], rev[2] = rev, fwd
-            net.setdefault(u, []).append(fwd)
-            net.setdefault(v, []).append(rev)
-
-        for s in sorted(starts):
-            arc(_SOURCE, s, big)
-        for g in sorted(goals):
-            arc(g, _SINK, big)
-        seen = set()
-        for u in sorted(self.adj):
-            if u in goals:
-                continue                       # nothing past a target matters
-            for e in self.adj[u]:
-                key = self.edge_key(e)
-                if e.trust in _CONDITIONAL_TRUST:
-                    continue                   # unproven steps aren't routes to cut
-                if key not in seen:            # duplicate rows are one relationship
-                    seen.add(key)
-                    arc(u, e.dst, big if protected(e) else 1, e)
-
-        flow = 0
-        while flow <= limit:                   # Edmonds–Karp; stops once over the limit
-            prev = {_SOURCE: None}
-            q = deque([_SOURCE])
-            while q and _SINK not in prev:
-                u = q.popleft()
-                for a in net.get(u, ()):
-                    if a[1] > 0 and a[0] not in prev:
-                        prev[a[0]] = a
-                        q.append(a[0])
-            if _SINK not in prev:
-                break
-            path, v = [], _SINK
-            while v != _SOURCE:
-                a = prev[v]
-                path.append(a)
-                v = a[2][0]
-            push = min(a[1] for a in path)
-            for a in path:
-                a[1] -= push
-                a[2][1] += push
-            flow += push
-        if flow > limit:
-            return None
-
-        if side == "source":                   # residual-reachable from the source
-            reach, q = {_SOURCE}, deque([_SOURCE])
-            while q:
-                u = q.popleft()
-                for a in net.get(u, ()):
-                    if a[1] > 0 and a[0] not in reach:
-                        reach.add(a[0])
-                        q.append(a[0])
-            return [a[3] for u in reach for a in net.get(u, ())
-                    if a[3] is not None and a[0] not in reach]
-        reach, q = {_SINK}, deque([_SINK])     # can still reach the sink
-        while q:
-            v = q.popleft()
-            for a in net.get(v, ()):
-                if a[2][1] > 0 and a[0] not in reach:    # a[2] is the arc a[0] -> v
-                    reach.add(a[0])
-                    q.append(a[0])
-        return [a[3] for u, arcs in net.items() if u not in reach for a in arcs
-                if a[3] is not None and a[0] in reach]
+        flow = _Flow(self, starts, goals, protected, limit)
+        return flow.cut(side) if flow.run() else None
 
     # ── Domain exposure ────────────────────────────────────────────────────────
     def _reverse(self) -> Dict[str, List[Edge]]:
@@ -711,7 +841,9 @@ class AttackGraph:
             radj: Dict[str, List[Edge]] = {}
             for u in sorted(self.adj):
                 for e in self.adj[u]:
-                    if e.trust not in _CONDITIONAL_TRUST:
+                    # Implicit memberships belong to one foothold search; the
+                    # broad groups are counted separately here.
+                    if e.trust not in _CONDITIONAL_TRUST and e.kind != "implicit":
                         radj.setdefault(e.dst, []).append(e)
             self._radj = radj
         return self._radj
@@ -754,7 +886,9 @@ class AttackGraph:
         return sorted(out)
 
     def _broad_nodes(self) -> Set[str]:
-        return {n for n in self._all_nodes() if norm(self.display.get(n, n)) in BROAD_NAMES}
+        if "broad" not in self._sets:
+            self._sets["broad"] = {n for n in self._all_nodes() if norm(self.display.get(n, n)) in BROAD_NAMES}
+        return set(self._sets["broad"])
 
     def exposure(self, targets: Optional[List[str]] = None,
                  keep: Optional[List[str]] = None,
@@ -786,15 +920,13 @@ class AttackGraph:
         broad = self._broad_nodes()
         pop_set = set(pop)
 
-        def exposed_after(banned) -> Set[str]:
-            reach = self._can_reach(goals, banned_edges=banned)
-            if any(b in reach for b in broad):
-                return pop_set
-            return pop_set & reach
+        now = _Routes(self, goals)
+        parent, order, reach = now.parent, now.order, now.reach
 
-        parent: Dict[str, Edge] = {}
-        order: List[str] = []
-        reach = self._can_reach(goals, parent=parent, order=order)
+        def exposed_after(keys, routes: _Routes = now) -> Set[str]:
+            left = routes.reach - routes.lost(keys)
+            return pop_set if any(b in left for b in broad) else pop_set & left
+
         broad_hit = sorted(b for b in broad if b in reach)
         exposed = pop_set if broad_hit else pop_set & reach
         out.update(users_exposed=len(exposed),
@@ -815,7 +947,7 @@ class AttackGraph:
         if cut is None:
             free = self._min_cut(starts, goals, lambda e: e.kind in _NOT_A_FIX, "sink", max_changes)
             out["plan_note"] = (
-                f"No plan of at most {max_changes} changes avoids the access marked with --keep."
+                f"No plan of at most {max_changes} changes avoids the access that has to stay (--keep)."
                 if (kept and free is not None) else
                 f"Reaching zero takes more than {max_changes} changes; start with the biggest fixes below.")
         elif exposed_after(frozenset(self.edge_key(e) for e in cut)):
@@ -828,12 +960,13 @@ class AttackGraph:
             before, steps = len(exposed), []
             while remaining:
                 if len(steps) < 12:             # greedy: the change that cuts off the most users next
-                    best = min(remaining, key=lambda e: len(exposed_after(applied | {self.edge_key(e)})))
+                    best = min(remaining, key=lambda e: len(exposed_after((self.edge_key(e),), now)))
                 else:
                     best = remaining[0]
                 remaining.remove(best)
                 applied.add(self.edge_key(best))
-                after = len(exposed_after(applied))
+                now = _Routes(self, goals, applied)
+                after = len(exposed_after((), now))
                 steps.append(dict(self._change(best), users_cut_off=before - after,
                                   users_after=after, id=self.rel_id(best)))
                 before = after
@@ -869,21 +1002,30 @@ class AttackGraph:
                             for g, e in best]
         return out
 
+    def _scope(self, targets: Optional[List[str]] = None) -> Dict:
+        """Targets, users, broad groups and today's routes, worked out once."""
+        key = tuple(targets or ())
+        if key not in self._scopes:
+            goals = self.goal_nodes(targets)
+            routes = _Routes(self, goals)
+            self._scopes[key] = {
+                "goals": goals, "pop": set(self._population(goals, targets)), "broad": self._broad_nodes(),
+                "routes": routes, "reach": routes.reach, "flows": {}}
+        return self._scopes[key]
+
     def cut_off_counts(self, groups: Dict[str, Set[tuple]],
                        targets: Optional[List[str]] = None) -> Dict[str, Dict]:
         """For each named group of relationships (edge keys): how many exposed
         users lose every route to the targets if exactly those relationships
         are removed, and whether any of them is on a route at all. Uses the
         same model as ``exposure()``."""
-        goals = self.goal_nodes(targets)
-        pop = set(self._population(goals, targets))
-        broad = self._broad_nodes()
+        scope = self._scope(targets)
+        goals, pop, broad, reach0 = scope["goals"], scope["pop"], scope["broad"], scope["reach"]
 
-        def exposed_after(banned) -> Set[str]:
-            reach = self._can_reach(goals, banned_edges=banned)
+        def exposed_after(keys) -> Set[str]:
+            reach = reach0 - scope["routes"].lost(keys)
             return pop if any(b in reach for b in broad) else pop & reach
 
-        reach0 = self._can_reach(goals)
         base = exposed_after(frozenset()) if pop else set()
         out = {}
         for name, keys in groups.items():
@@ -903,16 +1045,16 @@ class AttackGraph:
         """The fewest changes that leave the same users with no route while
         keeping the relationships in ``protect`` (edge keys), i.e. the plan
         if that access must stay (``--keep``). None if there is no such plan."""
-        goals = self.goal_nodes(targets)
-        pop = set(self._population(goals, targets))
-        reach = self._can_reach(goals)
-        broad_hit = {b for b in self._broad_nodes() if b in reach}
-        starts = (pop & reach) | broad_hit
+        scope = self._scope(targets)
+        starts = (scope["pop"] | scope["broad"]) & scope["reach"]
         if not starts:
             return None
-        cut = self._min_cut(starts, goals,
-                            lambda e: self.edge_key(e) in protect or e.kind in _NOT_A_FIX,
-                            "sink", max_changes)
+        flow = scope["flows"].get(max_changes)
+        if flow is None:
+            flow = scope["flows"][max_changes] = _Flow(
+                self, starts, scope["goals"], lambda e: e.kind in _NOT_A_FIX, max_changes)
+            flow.run()
+        cut = flow.boosted(protect, "sink")
         if not cut:
             return None
         return [dict(self._change(e), id=self.rel_id(e))
@@ -937,7 +1079,8 @@ class AttackGraph:
             seen = set()
             for e in self.adj[u]:
                 k = self.edge_key(e)
-                if e.trust in _CONDITIONAL_TRUST or e.dst not in reach or k in seen:
+                if (e.trust in _CONDITIONAL_TRUST or e.kind == "implicit"
+                        or e.dst not in reach or k in seen):
                     continue
                 seen.add(k)
                 edges.append([idx[u], idx[e.dst], 0 if e.kind in _NOT_A_FIX else 1])
@@ -1049,6 +1192,7 @@ class AttackGraph:
             "ReadGMSAPassword": f"Remove {a} from the principals allowed to retrieve {b}'s "
                                 f"password (msDS-GroupMSAMembership).",
             "GPLink": f"Restrict who can edit {a}, or unlink it from {b}'s OU.",
+            "Contains": f"Restrict who controls {a}; {b} inherits its permissions.",
             "ADCS": self._adcs_fix(e, a),
         }.get(e.type, "Remove this relationship.")
 
@@ -1209,6 +1353,7 @@ class AttackGraph:
             "ReadGMSAPassword": f"nxc ldap {dc} -u USER -p PASS --gmsa  # read {short}'s password",
             "GPLink": f"# edit {src.split('@')[0]} to run a command on {short} "
                       f"(e.g. an immediate scheduled task with pyGPOAbuse)",
+            "Contains": f"# a permission set on {src.split('@')[0]} with inheritance also applies to {short}",
             "ADCS": self._adcs_command(e, dom, dc),
         }.get(e.type, f"# advance from {src} to {dst} ({e.type})")
 

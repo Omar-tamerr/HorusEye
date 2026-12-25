@@ -168,7 +168,7 @@ class CredsManager:
         with open(self.creds_json, "w", encoding="utf-8") as f:
             json.dump({
                 "generated":   datetime.now().isoformat(),
-                "tool":        "HorusEye v2.6 🇪🇬",
+                "tool":        "HorusEye v3.0 🇪🇬",
                 "author":      "Omar Tamer",
                 "count":       len(self._creds),
                 "credentials": self._creds

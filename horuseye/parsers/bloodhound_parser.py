@@ -13,6 +13,27 @@ import os
 import zipfile
 from typing import Dict, List
 
+from horuseye.core.principals import PrincipalIndex
+
+
+_WELL_KNOWN = {
+    "S-1-1-0": "EVERYONE", "S-1-5-7": "ANONYMOUS LOGON", "S-1-5-9": "ENTERPRISE DOMAIN CONTROLLERS",
+    "S-1-5-11": "AUTHENTICATED USERS", "S-1-5-32-544": "ADMINISTRATORS", "S-1-5-32-545": "USERS",
+    "S-1-5-32-548": "ACCOUNT OPERATORS", "S-1-5-32-549": "SERVER OPERATORS",
+    "S-1-5-32-550": "PRINT OPERATORS", "S-1-5-32-551": "BACKUP OPERATORS",
+}
+
+
+class _Names(dict):
+    """SID -> name. Built-in principals the export doesn't list (SharpHound
+    writes them as ``CORP.LOCAL-S-1-5-32-544``) still get their name."""
+    def get(self, sid, default=None):
+        if sid in self:
+            return self[sid]
+        dom, sep, rest = str(sid or "").partition("-S-1-")
+        name = _WELL_KNOWN.get("S-1-" + rest) if sep else _WELL_KNOWN.get(str(sid or ""))
+        return (f"{name}@{dom}" if sep and dom else name) if name else default
+
 
 class BloodHoundParser:
     """
@@ -46,8 +67,20 @@ class BloodHoundParser:
         "enctypes":      ["supportedencryptiontypes", "supportedEncryptionTypes"],
     }
 
-    def __init__(self, path: str):
+    # Built-in local groups that allow signing in, by RID. Access, not admin.
+    _REMOTE_GROUPS = {"-555": "CanRDP", "-580": "CanPSRemote", "-562": "ExecuteDCOM"}
+    _KINDS = ("users", "groups", "computers", "domains", "gpos", "ous", "containers",
+              "certtemplates", "enterprisecas", "rootcas", "aiacas", "ntauthstores",
+              "issuancepolicies")
+    _SUFFIX = {"ous": "OU", "containers": "container", "gpos": "GPO", "certtemplates": "template",
+               "enterprisecas": "CA", "rootcas": "root CA", "aiacas": "AIA CA",
+               "ntauthstores": "NTAuth store", "issuancepolicies": "issuance policy"}
+
+    def __init__(self, path: str, keep_objects: bool = False):
+        """``keep_objects`` also returns every object with all its properties
+        (``objects``), for the dashboard's detail pages."""
         self.path = path
+        self.keep_objects = keep_objects
 
     # ── Entry point ───────────────────────────────────────────────────────────
     def parse(self) -> Dict:
@@ -67,7 +100,11 @@ class BloodHoundParser:
             "sid_history":        [],   # {principal, target} — HasSIDHistory
             "containers":         [],   # domains / OUs / containers: GPO links + children
             "domain_sids":        {},   # domain name -> SID
+            "remote_access":      [],   # {principal, computer, type}: RDP, WinRM, DCOM
+            "adcs":               {},   # ESC1 / ESC4 / ESC7 found in SharpHound's own CA data
         }
+        if self.keep_objects:
+            result["objects"] = {}
 
         raw_objects: List[tuple] = []
         for fname, payload in self._iter_json_files():
@@ -80,10 +117,25 @@ class BloodHoundParser:
             return result
 
         # ── Pass 1: build SID/ObjectIdentifier -> display-name map ─────────
-        sid_to_name = {}
+        # An OU, GPO or template may share its name with a group. They are
+        # different objects, so the non-principal gets a suffix: "IT (OU)@CORP".
+        taken = {str(self._prop(o, "name") or "").upper().split("@")[0]
+                 for o, k, _f in raw_objects if k in ("users", "groups", "computers")}
+        renamed, used = {}, {}
+        for obj, kind, _fname in raw_objects:
+            if kind not in self._SUFFIX:
+                continue
+            raw = str(self._prop(obj, "name") or "")
+            base, at, dom = raw.partition("@")
+            if raw and (base.upper() in taken or used.get(base.upper(), kind) != kind):
+                renamed[id(obj)] = f"{base} ({self._SUFFIX[kind]}){at}{dom}"
+            elif raw:
+                used[base.upper()] = kind
+
+        sid_to_name = _Names()
         for obj, kind, _fname in raw_objects:
             oid = self._objectid(obj)
-            name = self._prop(obj, "name") or oid
+            name = renamed.get(id(obj)) or self._prop(obj, "name") or oid
             if oid:
                 sid_to_name[oid] = name
                 # GPO links and child objects cite GUIDs in either case.
@@ -93,7 +145,10 @@ class BloodHoundParser:
         seen_names = set()
         for obj, kind, source_file in raw_objects:
             props = obj.get("Properties", obj.get("properties", {})) or {}
-            name = self._prop(obj, "name") or self._objectid(obj)
+            name = renamed.get(id(obj)) or self._prop(obj, "name") or self._objectid(obj)
+            if self.keep_objects and name:
+                result["objects"].setdefault(name, {
+                    "kind": kind, "sid": self._objectid(obj), "props": props})
 
             if kind == "users":
                 entry = {
@@ -164,6 +219,8 @@ class BloodHoundParser:
                 # ── Local administrators (AdminTo edges) ────────────────
                 for principal in self._local_admin_names(obj, sid_to_name):
                     result["local_admins"].append({"principal": principal, "computer": name})
+                for principal, how in self._remote_access(obj, sid_to_name):
+                    result["remote_access"].append({"principal": principal, "computer": name, "type": how})
 
             # ── Constrained delegation targets (users and computers) ─────
             if kind in ("users", "computers"):
@@ -249,41 +306,149 @@ class BloodHoundParser:
                     "source_file": source_file,
                 })
 
+        self._primary_groups(raw_objects, sid_to_name, result)
+        result["adcs"] = self._adcs(raw_objects, sid_to_name, PrincipalIndex(result))
+        # Objects whose permissions don't inherit are out of reach from their OU.
+        result["acl_protected"] = [
+            sid_to_name.get(self._objectid(o)) for o, _k, _f in raw_objects
+            if self._bool(self._prop(o, "isaclprotected")) and self._objectid(o)]
         return result
+
+    # ── Primary groups ──────────────────────────────────────────────────────
+    def _primary_groups(self, raw_objects, sid_to_name: Dict, result: Dict) -> None:
+        """An account's primary group isn't in the group's member list, so an
+        admin hidden that way is easy to miss. Domain Users and Domain Computers
+        are skipped: every account already holds what they grant."""
+        by_name = {g["name"]: g for g in result["groups"]}
+        for obj, kind, _f in raw_objects:
+            gid = str(obj.get("PrimaryGroupSID") or "")
+            if kind not in ("users", "computers") or not gid or gid.endswith(("-513", "-515")):
+                continue
+            group = by_name.get(sid_to_name.get(gid, ""))
+            member = sid_to_name.get(self._objectid(obj))
+            if group is not None and member and member not in group["members"]:
+                group["members"].append(member)
+
+    # ── Certificate services, from SharpHound itself ─────────────────────────
+    def _adcs(self, raw_objects, sid_to_name: Dict, idx: PrincipalIndex) -> Dict:
+        """ESC1, ESC4 and ESC7 from the templates and CAs in the export, in the
+        shape the Certipy parser returns. Only templates a CA publishes count.
+        Rights held by Tier-0 are how a CA is meant to be run, so they are not
+        reported. Certipy output, when given, is more complete and replaces this."""
+        templates, cas = {}, []
+        for obj, kind, _f in raw_objects:
+            if kind == "certtemplates":
+                templates[str(self._objectid(obj)).upper()] = obj
+            elif kind == "enterprisecas":
+                cas.append(obj)
+        if not cas:
+            return {}
+
+        def who(aces, rights):
+            return sorted({sid_to_name.get(a.get("PrincipalSID", ""), a.get("PrincipalSID", ""))
+                           for a in aces or [] if isinstance(a, dict)
+                           and str(a.get("RightName", "")).lower() in rights} - {""})
+
+        def outside(names):
+            return [n for n in names if idx.classify(n) not in ("tier0", "noise")]
+
+        def broad(name):
+            n = str(name).upper()
+            return (n.split("@")[0] in ("AUTHENTICATED USERS", "EVERYONE", "DOMAIN USERS")
+                    or n.endswith(("S-1-5-11", "S-1-1-0", "-513")))
+
+        control = {"genericall", "genericwrite", "writedacl", "writeowner", "owns"}
+        out = {"cas": [], "templates": [], "vulnerabilities": []}
+        published, ca_enroll = {}, {}
+        for ca in cas:
+            ca_name = self._prop(ca, "caname") or str(self._prop(ca, "name") or "").split("@")[0]
+            sec = ((ca.get("CARegistryData") or {}).get("CASecurity") or {})
+            aces = sec.get("Data") if sec.get("Collected") else ca.get("Aces")
+            ca_enroll[ca_name] = who(aces, {"enroll", "allextendedrights", "genericall"})
+            managers = who(aces, {"manageca", "managecertificates"})
+            out["cas"].append({"name": ca_name, "dns": self._prop(ca, "dnshostname") or "",
+                               "web_enrollment": False, "user_specified_san": False,
+                               "control_rights": managers})
+            if outside(managers):
+                out["vulnerabilities"].append({
+                    "esc": "ESC7", "template": "", "ca": ca_name, "cas": [ca_name],
+                    "description": "Can manage the certificate authority (from SharpHound data).",
+                    "severity": "HIGH", "principals": outside(managers), "enrollment_rights": [],
+                    "control_rights": managers, "source": "sharphound"})
+            for t in ca.get("EnabledCertTemplates") or []:
+                tid = str(t.get("ObjectIdentifier") if isinstance(t, dict) else t).upper()
+                published.setdefault(tid, []).append(ca_name)
+
+        for tid, tpl in sorted(templates.items()):
+            name = str(self._prop(tpl, "name") or tid).split("@")[0]
+            on = published.get(tid, [])
+            aces = tpl.get("Aces")
+            enroll = who(aces, {"enroll", "allextendedrights", "genericall"})
+            owners = who(aces, control)
+            # Enrolling needs the right on the template and on the CA.
+            allowed = [p for p in enroll if any(
+                p in ca_enroll[c] or any(broad(x) for x in ca_enroll[c]) for c in on)]
+            schema = self._prop(tpl, "schemaversion") or 0
+            signatures = self._prop(tpl, "authorizedsignatures") or 0
+            esc1 = (on and self._bool(self._prop(tpl, "enrolleesuppliessubject"))
+                    and self._bool(self._prop(tpl, "authenticationenabled"))
+                    and not self._bool(self._prop(tpl, "requiresmanagerapproval"))
+                    and (schema == 1 or not signatures))
+            out["templates"].append({
+                "name": name, "enabled": bool(on),
+                "client_authentication": self._bool(self._prop(tpl, "authenticationenabled")),
+                "enrollee_supplies_subject": self._bool(self._prop(tpl, "enrolleesuppliessubject")),
+                "enrollment_rights": enroll, "control_rights": owners, "cas": on,
+                "vulnerable": bool(esc1 and outside(allowed))})
+            for esc, hit, names, what in (
+                    ("ESC1", esc1, allowed, "Can enroll and choose the subject (from SharpHound data)."),
+                    ("ESC4", on, owners, "Can rewrite the template (from SharpHound data).")):
+                names = outside(names)
+                if hit and names:
+                    out["vulnerabilities"].append({
+                        "esc": esc, "template": name, "ca": on[0], "cas": on, "enabled": True,
+                        "description": what, "severity": "CRITICAL", "principals": names,
+                        "enrollment_rights": enroll, "control_rights": owners,
+                        "source": "sharphound"})
+        return out
 
     # ── File / archive handling ─────────────────────────────────────────────
     def _iter_json_files(self):
         """Yield (filename, parsed_json_dict) for every relevant file."""
-        if os.path.isdir(self.path):
-            for fname in sorted(os.listdir(self.path)):
+        for path in getattr(self.path, "paths", None) or [self.path]:
+            yield from self._read(path)
+
+    def _read(self, path):
+        if os.path.isdir(path):
+            for fname in sorted(os.listdir(path)):
                 if not fname.lower().endswith(".json"):
                     continue
-                fpath = os.path.join(self.path, fname)
+                fpath = os.path.join(path, fname)
                 try:
-                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    with open(fpath, "r", encoding="utf-8-sig", errors="ignore") as f:
                         yield fname, json.load(f)
                 except (json.JSONDecodeError, OSError):
                     continue
 
-        elif os.path.isfile(self.path) and self.path.lower().endswith(".zip"):
+        elif os.path.isfile(path) and path.lower().endswith(".zip"):
             try:
-                with zipfile.ZipFile(self.path) as z:
+                with zipfile.ZipFile(path) as z:
                     for name in z.namelist():
                         if not name.lower().endswith(".json"):
                             continue
                         try:
                             with z.open(name) as f:
-                                yield name, json.loads(f.read().decode("utf-8", "ignore"))
+                                yield name, json.loads(f.read().decode("utf-8-sig", "ignore"))
                         except json.JSONDecodeError:
                             continue
             except zipfile.BadZipFile:
                 return
 
-        elif os.path.isfile(self.path) and self.path.lower().endswith(".json"):
+        elif os.path.isfile(path) and path.lower().endswith(".json"):
             # Single combined JSON file (some collectors dump one big file)
             try:
-                with open(self.path, "r", encoding="utf-8", errors="ignore") as f:
-                    yield os.path.basename(self.path), json.load(f)
+                with open(path, "r", encoding="utf-8-sig", errors="ignore") as f:
+                    yield os.path.basename(path), json.load(f)
             except (json.JSONDecodeError, OSError):
                 return
 
@@ -299,11 +464,13 @@ class BloodHoundParser:
 
     def _kind(self, fname: str, payload, obj: Dict, kind_hint: str) -> str:
         hint = (kind_hint or "").lower()
-        for k in ("users", "groups", "computers", "domains", "gpos", "ous", "containers"):
+        if hint in self._KINDS:
+            return hint
+        for k in self._KINDS:
             if k in hint:
                 return k
-        fname_l = fname.lower()
-        for k in ("users", "groups", "computers", "domains", "gpos", "ous", "containers"):
+        fname_l = os.path.basename(fname).lower()
+        for k in self._KINDS:
             if k in fname_l:
                 return k
         # Fall back to the object's own "kind"/"ObjectType" field (BloodHound CE)
@@ -366,6 +533,27 @@ class BloodHoundParser:
             if sid:
                 names.append(sid_to_name.get(sid, sid))
         return names
+
+    def _remote_access(self, obj: Dict, sid_to_name: Dict):
+        """(principal, type) for RDP, WinRM and DCOM: the computer's local
+        groups (SharpHound CE) or the older per-type lists."""
+        out = []
+        for legacy, how in (("RemoteDesktopUsers", "CanRDP"), ("PSRemoteUsers", "CanPSRemote"),
+                            ("DcomUsers", "ExecuteDCOM")):
+            block = obj.get(legacy)
+            if isinstance(block, dict):
+                out += [(r, how) for r in block.get("Results") or []]
+        for grp in obj.get("LocalGroups") or []:
+            if isinstance(grp, dict):
+                how = self._REMOTE_GROUPS.get(str(grp.get("ObjectIdentifier", ""))[-4:])
+                if how:
+                    out += [(r, how) for r in grp.get("Results") or []]
+        seen = set()
+        for r, how in out:
+            sid = r.get("ObjectIdentifier") if isinstance(r, dict) else r
+            if sid and (sid, how) not in seen:
+                seen.add((sid, how))
+                yield sid_to_name.get(sid, sid), how
 
     def _member_names(self, obj: Dict, sid_to_name: Dict) -> List[str]:
         members = obj.get("Members", []) or []

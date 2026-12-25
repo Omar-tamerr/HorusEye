@@ -22,7 +22,7 @@ HorusEye detects **all 13 attack path types** below (all implemented — see the
 | 6 | **Unconstrained Delegation** | CRITICAL | Computers/users trusted for unconstrained delegation |
 | 7 | **Constrained Delegation** | HIGH | Protocol-transition (`TrustedToAuthForDelegation`) misconfigurations |
 | 8 | **Pass-the-Hash** | HIGH | Reusable admin access across multiple hosts |
-| 9 | **ADCS ESC1-ESC8** | CRITICAL / HIGH | All Certipy ADCS vulnerability classes |
+| 9 | **ADCS ESC1-ESC8** | CRITICAL / HIGH | ESC1, ESC4 and ESC7 from SharpHound data; the others need Certipy's JSON |
 | 10 | **Domain Trusts** | MEDIUM / HIGH | Cross-domain / forest trust relationships |
 | 11 | **Privileged Sessions** | HIGH | Tier-0 sessions on reachable hosts |
 | 12 | **Weak Password Policy** | MEDIUM | Lockout threshold, minimum length, complexity |
@@ -31,6 +31,12 @@ HorusEye detects **all 13 attack path types** below (all implemented — see the
 Findings are scored **0–100**, combining severity with an exploitability-ease factor, and sorted so the shortest path to Domain Admin surfaces first (a one-command DCSync outranks a crack-then-pivot chain). The **Tier-0 privilege model** — built from `adminCount` and well-known group membership — promotes any path that lands directly on a Domain/Enterprise Admin to CRITICAL.
 
 > **Scope note.** Detection reports *where* a misconfiguration exists and the standard, publicly documented command to validate it. The offensive execution engines (`--auto-exploit`, `--auto-chain`, `--lsass-dump`) are stubs — they print the method rather than executing it — and are tracked on the [Roadmap](ARCHITECTURE.md#roadmap). Detection itself requires none of the external tools.
+
+Two things are left out on purpose, because every domain has them: domain
+controllers trusted for unconstrained delegation, and the SPN on KRBTGT.
+
+Members through the primary group count as members, and control of an OU counts
+as control of the accounts and computers in it.
 
 ## Domain Exposure
 

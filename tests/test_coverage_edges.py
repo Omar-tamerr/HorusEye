@@ -232,7 +232,7 @@ def test_parser_reads_containers_links_rbcd(tmp_path):
     d = _bh_dir(tmp_path)
     dom = next(c for c in d["containers"] if c["kind"] == "domain")
     assert dom["links"] == [{"gpo": "SERVER HARDENING@CORP.LOCAL", "enforced": False}]
-    assert {c["name"] for c in dom["children"]} == {"DOMAIN CONTROLLERS@CORP.LOCAL", "WORKSTATIONS@CORP.LOCAL"}
+    assert {c["name"] for c in dom["children"]} == {"DOMAIN CONTROLLERS (OU)@CORP.LOCAL", "WORKSTATIONS@CORP.LOCAL"}   # not the group of that name
     assert d["rbcd"] == [{"principal": "BOB@CORP.LOCAL", "computer": "DC01.CORP.LOCAL"}]
 
 

@@ -48,7 +48,7 @@
     </div>
     <h1>Horus<span class="r">Eye</span></h1>
     <p class="tag">See the path. Know the fix.</p>
-    <p class="sub">An Active Directory attack-path platform. It ingests BloodHound, Certipy, ldapdomaindump and NetExec output, measures <b>how many of your users can reach Domain Admin</b>, finds the <b>fewest fixes that take it to zero</b>, proves every step with <b>evidence</b>, and hands red teams the command and blue teams the remediation — in one portable, offline report.</p>
+    <p class="sub">Drop a SharpHound zip on a local dashboard. See <b>how many of your users can take over the domain</b>, explore every route, and try the <b>fewest fixes that take it to zero</b> before you touch anything. No database, no Docker, no query language, and nothing leaves your computer.</p>
     <div class="cta">
       <a class="btn primary" href="exposure-demo.html">▶ Try the live demo</a>
       <a class="btn ghost" href="#install">Get started</a>
@@ -113,6 +113,17 @@
   </div>
 </header>
 
+<!-- dashboard -->
+<section id="dashboard">
+  <div class="wrap">
+    <div class="kicker">New in 3.0</div>
+    <h2>One command opens the dashboard</h2>
+    <p class="lead">Run <code>horuseye dashboard</code>, drop in the zip SharpHound wrote, and ask questions in plain words. Find the route between any two objects, click a step to see why it works and how to fix it, then watch the number fall as you try the changes.</p>
+    <p><img src="assets/dashboard-explore.png" width="1800" height="1125" loading="lazy" style="width:100%;height:auto;border:1px solid #2a2d34;border-radius:12px" alt="The Explore page: a three-step route from a help desk member to the domain, with the password-reset step selected. The panel says how to fix it and that the change alone takes exposed users from 64 to 51."></p>
+    <p class="note">The sample domain that comes with HorusEye. Every name in it is invented. <a href="https://github.com/Omar-tamerr/HorusEye/blob/main/docs/dashboard.md">Read the dashboard guide</a>.</p>
+  </div>
+</section>
+
 <!-- positioning -->
 <section class="gap" id="why">
   <div class="wrap">
@@ -156,20 +167,22 @@
   <div class="wrap">
     <div class="kicker">How it compares</div>
     <h2>Complementary, not a clone</h2>
-    <p class="lead">BloodHound is the standard for collecting and exploring Active Directory attack graphs. HorusEye works on the same data and focuses on what comes next: triage, evidence and remediation in a portable report.</p>
+    <p class="lead">BloodHound is the standard for collecting and exploring Active Directory attack graphs. HorusEye works on the same data and focuses on what comes next: what to fix first, what each fix changes, and whether it worked.</p>
     <div class="compare">
       <table class="cmp">
         <tr><th>&nbsp;</th><th>BloodHound Community Edition</th><th class="he">HorusEye</th></tr>
         <tr><td>Primary job</td><td>Collect and explore the AD / Entra ID relationship graph</td><td class="he">Triage, score and explain attack paths from collected data</td></tr>
-        <tr><td>Interface</td><td>Web app with a REST API (API-first)</td><td class="he">CLI, a portable offline HTML report, and a Python API</td></tr>
-        <tr><td>Deployment</td><td>Docker Compose: application, PostgreSQL and Neo4j</td><td class="he">One <code>pip install</code>, one runtime dependency (<code>rich</code>), no server</td></tr>
+        <tr><td>Interface</td><td>Web app with a REST API (API-first)</td><td class="he">Local dashboard, CLI, a portable offline HTML report, and a Python API</td></tr>
+        <tr><td>Deployment</td><td>Docker Compose: application, PostgreSQL and Neo4j</td><td class="he">One <code>pip install</code>, one runtime dependency (<code>rich</code>), no database</td></tr>
+        <tr><td>Queries</td><td>Cypher, with ready-made and saved queries</td><td class="he">28 plain questions and a search builder; no query language, so less flexible</td></tr>
+        <tr><td>Entra ID, Azure, OpenGraph</td><td>Yes</td><td class="he">No, on-premises Active Directory only</td></tr>
         <tr><td>Guidance</td><td>Edge documentation with abuse info, OPSEC notes and references</td><td class="he">Per finding: evidence, confidence, command, fix, detection, ATT&amp;CK</td></tr>
         <tr><td>Remediation</td><td>Attack path management and remediation guidance in BloodHound Enterprise (commercial)</td><td class="he">Built-in choke-point analysis plus fix options that each break every route, showing who loses what access; required access can be kept</td></tr>
         <tr><td>Retest &amp; CI</td><td>Scriptable through the REST API</td><td class="he"><code>--diff</code> retests and <code>--fail-on</code> exit codes, built in</td></tr>
         <tr><td>License</td><td>Apache-2.0</td><td class="he">MIT</td></tr>
       </table>
     </div>
-    <p class="note">HorusEye is an independent open-source project, not affiliated with SpecterOps. BloodHound details are from SpecterOps' public documentation (October 2026). HorusEye ingests BloodHound/SharpHound data — use both.</p>
+    <p class="note">HorusEye is an independent open-source project, not affiliated with SpecterOps. BloodHound details are from SpecterOps' public documentation (December 2026). HorusEye ingests BloodHound/SharpHound data — use both.</p>
   </div>
 </section>
 
@@ -193,12 +206,12 @@
     <p class="lead">Python 3.8+ on Linux or Windows. The only runtime dependency is <code>rich</code>.</p>
     <div class="box">
       <div class="cmd"><span class="p">$</span><code id="c1">pip install git+https://github.com/Omar-tamerr/HorusEye</code><button onclick="cp('c1',this)">copy</button></div>
-      <div class="cmd"><span class="p">$</span><code id="c2">horuseye --bloodhound ./bh/ --domain corp.local --graph --explorer report.html</code><button onclick="cp('c2',this)">copy</button></div>
+      <div class="cmd"><span class="p">$</span><code id="c2">horuseye dashboard</code><button onclick="cp('c2',this)">copy</button></div>
     </div>
     <div class="steps">
       <div class="step"><b>1 · Collect</b><p>Run SharpHound (<code>-c All</code>), Certipy or NetExec as you already do.</p></div>
-      <div class="step"><b>2 · Analyse</b><p>Point HorusEye at the output. Get ranked paths, evidence and fixes in seconds.</p></div>
-      <div class="step"><b>3 · Report</b><p>Ship the offline explorer, Markdown or JSON — or gate CI with <code>--fail-on</code>.</p></div>
+      <div class="step"><b>2 · Analyse</b><p>Drop the zip on the dashboard, or point the command line at the folder.</p></div>
+      <div class="step"><b>3 · Report</b><p>Download the report or the fix script, or gate CI with <code>--fail-on</code>.</p></div>
     </div>
   </div>
 </section>

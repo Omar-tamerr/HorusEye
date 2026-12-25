@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "horuseye"
-version = "2.6.0"
+version = "3.0.0"
 description = "Active Directory attack-path, exposure and remediation analysis"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -45,6 +45,9 @@ horuseye = "horuseye.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["horuseye*"]
+
+[tool.setuptools.package-data]
+"horuseye.dashboard" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

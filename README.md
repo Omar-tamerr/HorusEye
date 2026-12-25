@@ -4,11 +4,11 @@
 
 **Find the fewest changes that cut every user off from Domain Admin.**
 
-HorusEye turns the BloodHound data you already collect into an ordered,
-evidence-backed fix list, in one offline report.
+Drop a SharpHound zip on a local dashboard. See who can take over the domain,
+explore every route, and try the fixes before you make them.
 
 [![CI](https://github.com/Omar-tamerr/HorusEye/actions/workflows/ci.yml/badge.svg)](https://github.com/Omar-tamerr/HorusEye/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-2.6.0-red)
+![Version](https://img.shields.io/badge/version-3.0.0-red)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -17,9 +17,9 @@ evidence-backed fix list, in one offline report.
 [Documentation](#documentation) ·
 [Changelog](CHANGELOG.md)
 
-<a href="https://omar-tamerr.github.io/HorusEye/exposure-demo.html"><img src="docs/assets/demo.gif" alt="HorusEye explorer on a synthetic domain: 1,211 of 1,211 users can reach Domain Admin, four fixes take it to 0, and assuming one 9-year-old password is cracked puts it back to 1,211" width="400"></a>
+<a href="docs/dashboard.md"><img src="docs/assets/demo.gif" alt="The HorusEye dashboard on an invented domain: a SharpHound zip is dropped on the page, 64 of 457 users can take over the domain, a three-step route is explained, and five fixes take the count to 0" width="460"></a>
 
-<sub>The real report on a synthetic domain. Click it to try the live demo.</sub>
+<sub>The dashboard on an invented domain. The live demo is the report you can send to others.</sub>
 
 </div>
 
@@ -27,7 +27,8 @@ evidence-backed fix list, in one offline report.
 
 BloodHound shows you the attack paths. The next questions are usually harder:
 which ones matter most, what should we change first, and who loses access if we
-do? HorusEye works on the same export and answers those.
+do? HorusEye reads the same export and answers those, with no database, Docker
+or query language.
 
 | Question | What you get |
 |---|---|
@@ -44,15 +45,14 @@ git clone https://github.com/Omar-tamerr/HorusEye && cd HorusEye
 pip install -e .
 ```
 
-Try it on the bundled synthetic domain, then open `report.html` in a browser:
+Open the dashboard, then drop in a SharpHound zip or try the sample domain:
 
 ```bash
-horuseye --bloodhound examples/karnak-lab \
-    --certipy examples/karnak-lab/adcs/karnak_Certipy.json \
-    --domain KARNAK.LAB --dc 10.20.0.10 --explorer report.html
+horuseye dashboard
 ```
 
-Run it on your own SharpHound export:
+It runs on your computer only and sends nothing anywhere. For scripts and CI,
+the command line writes the same results to a file:
 
 ```bash
 horuseye --bloodhound ./bh/ --domain corp.local --dc 10.10.10.5 --explorer report.html
@@ -61,6 +61,11 @@ horuseye --bloodhound ./bh/ --domain corp.local --dc 10.10.10.5 --explorer repor
 Python 3.8 or later, on Linux or Windows. The only dependency is `rich`.
 
 ## Features
+
+**[Dashboard](docs/dashboard.md)**
+- An interactive graph: search, object details, routes between any two objects, owned and Tier-0 marks
+- 28 ready-made questions and a search builder, so nobody has to write queries
+- A live fix plan, findings with status and notes, and a comparison of any two collections
 
 **Analysis**
 - Attack paths from any foothold to Tier-0, or to an asset you choose, with the evidence for each step
@@ -84,6 +89,7 @@ add an API key, and `--ai-redact` masks names before anything is sent.
 
 | Guide | Covers |
 |---|---|
+| [Dashboard](docs/dashboard.md) | Each page, where data is kept, and how it compares with BloodHound CE |
 | [Usage](docs/usage.md) | Installation, input sources, reports, AI, every command-line flag |
 | [Analysis and remediation](docs/analysis.md) | Detections, exposure, attack paths, fix options, status tracking, retests |
 | [Fix script](docs/fix-script.md) | What it changes, its safety checks and its limits |
@@ -95,6 +101,7 @@ add an API key, and `--ai-redact` masks names before anything is sent.
 
 - HorusEye sees only what the collector captured. "Every route" means every
   route in the imported data.
+- Active Directory only: Entra ID and Azure are not supported yet.
 - Some techniques are not modeled yet, such as trust attacks and ADCS ESC9 and
   ESC10. The [analysis guide](docs/analysis.md#domain-exposure) lists them, and
   so does every report.

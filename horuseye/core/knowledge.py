@@ -1,11 +1,11 @@
 """
-HorusEye — Finding knowledge base.
+HorusEye: finding knowledge base.
 
 Maps every finding type the detector emits to:
 
-* ``mitre``       — MITRE ATT&CK technique(s) the finding enables
-* ``remediation`` — concrete steps to close the path
-* ``detection``   — telemetry a defender can alert on (Windows event IDs etc.)
+* ``mitre``:       MITRE ATT&CK technique(s) the finding enables
+* ``remediation``: concrete steps to close the path
+* ``detection``:   telemetry a defender can alert on (Windows event IDs etc.)
 
 This is what lets one report serve both sides of an engagement: the red team
 gets the validation command, the blue team gets the fix and the alert logic.
@@ -65,7 +65,7 @@ KNOWLEDGE: Dict[str, Dict[str, List]] = {
                   ("T1078.002", "Valid Accounts: Domain Accounts")],
         "remediation": [
             "Remove the excessive ACE from the principal and apply least privilege on the target object.",
-            "Treat any write/owner/control right over Tier-0 objects as Tier-0 itself — restrict it to Tier-0 admins.",
+            "Treat any write/owner/control right over Tier-0 objects as Tier-0 itself: restrict it to Tier-0 admins.",
             "Never grant control rights to broad groups (Everyone, Authenticated Users, Domain Users).",
             "Audit delegated permissions on OUs and AdminSDHolder on a schedule.",
         ],
@@ -129,6 +129,7 @@ KNOWLEDGE: Dict[str, Dict[str, List]] = {
             "ESC1/ESC2/ESC3: remove 'Supply in the request' (ENROLLEE_SUPPLIES_SUBJECT) or require manager approval; restrict enrollment rights to the intended principals.",
             "ESC4: remove write rights on the certificate template from non-Tier-0 principals.",
             "ESC6: clear EDITF_ATTRIBUTESUBJECTALTNAME2 on the CA.",
+            "ESC7: remove the Manage CA and Manage Certificates rights from non-Tier-0 principals on the CA.",
             "ESC8: disable HTTP web enrollment or enforce HTTPS with Extended Protection for Authentication.",
             "Enable strong certificate mapping (KB5014754) on Domain Controllers.",
         ],
@@ -190,6 +191,15 @@ KNOWLEDGE: Dict[str, Dict[str, List]] = {
 }
 
 
+def _steps(f: Dict, steps: List[str]) -> List[str]:
+    """For ADCS, the advice for this ESC first and none of the others."""
+    esc = str(f.get("rule_id") or "").upper().partition("ADCS_ESC.")[2]
+    if not esc:
+        return list(steps)
+    mine = [s for s in steps if esc in s.partition(":")[0].split("/")]
+    return mine + [s for s in steps if not s.startswith("ESC")]
+
+
 def enrich(findings: List[Dict]) -> List[Dict]:
     """Attach ATT&CK, remediation and detection guidance to each finding in
     place. Unknown types are left untouched. Returns the same list."""
@@ -198,7 +208,7 @@ def enrich(findings: List[Dict]) -> List[Dict]:
         if not kb:
             continue
         f.setdefault("mitre", [{"id": tid, "name": name} for tid, name in kb["mitre"]])
-        f.setdefault("remediation", list(kb["remediation"]))
+        f.setdefault("remediation", _steps(f, kb["remediation"]))
         f.setdefault("detection", list(kb["detection"]))
     return findings
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-HorusEye v2.6: AI-Powered Active Directory Attack Platform
+HorusEye v3.0: AI-Powered Active Directory Attack Platform
 Author: Omar Tamer 🇪🇬
 """
 
@@ -36,7 +36,7 @@ BANNER = r"""
  ██╔══██║██║   ██║██╔══██╗██║   ██║╚════██║
  ██║  ██║╚██████╔╝██║  ██║╚██████╔╝███████║
  ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝[/bold red][bold white]
- ███████╗██╗   ██╗███████╗  [bold red]v2.6[/bold red]
+ ███████╗██╗   ██╗███████╗  [bold red]v3.0[/bold red]
  ██╔════╝╚██╗ ██╔╝██╔════╝
  █████╗   ╚████╔╝ █████╗
  ██╔══╝    ╚██╔╝  ██╔══╝
@@ -46,7 +46,7 @@ BANNER = r"""
 EYE = r"""[bold yellow]
        .^.
       /|||\ 
-     / ||| \     [bold white]𓂀  HorusEye v2.6  𓂀[/bold white]
+     / ||| \     [bold white]𓂀  HorusEye v3.0  𓂀[/bold white]
     /  𓂀  \    [bold red]🇪🇬 Omar Tamer — Egypt[/bold red]
    /________\\[/bold yellow]"""
 
@@ -86,15 +86,21 @@ def animated_task(label, steps, color="cyan"):
 
 
 def main():
+    if sys.argv[1:2] == ["dashboard"]:
+        from horuseye.dashboard.server import main as dashboard
+        sys.exit(dashboard(sys.argv[2:]))
     print_banner()
 
     parser = argparse.ArgumentParser(
-        description="HorusEye v2.6 𓂀: AI-Powered AD Attack Platform by Omar Tamer 🇪🇬",
+        description="HorusEye v3.0 𓂀: AI-Powered AD Attack Platform by Omar Tamer 🇪🇬",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  𓂀  HorusEye v2.6: Usage Examples
+  𓂀  HorusEye v3.0: Usage Examples
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  [Dashboard in your browser: drop a SharpHound zip, no other options needed]
+  horuseye dashboard
 
   [Full Interactive Mode]
   horuseye --bloodhound ./bh/ --certipy c.json --domain corp.local --dc 10.0.0.5 --interactive

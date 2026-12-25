@@ -1,5 +1,5 @@
 """
-HorusEye — Attack Path Detection Engine
+HorusEye: Attack Path Detection Engine
 
 Consumes the normalized ``domain_data`` dict produced by ``parsers.all_parsers``
 and emits a flat list of findings. The finding schema (keys, confidence levels,
@@ -105,8 +105,10 @@ class AttackDetector:
 
     @staticmethod
     def _finding_id(f: Dict) -> str:
-        """Stable id from type + affected, so the same issue matches across runs."""
-        key = f"{f.get('type', '')}|{f.get('affected', '')}".encode("utf-8")
+        """Stable id from type + affected, so the same issue matches across runs.
+        One template can have several ADCS problems, so those add the rule."""
+        kind = f.get("rule_id") if f.get("type") == "ADCS_ESC" else f.get("type", "")
+        key = f"{kind}|{f.get('affected', '')}".encode("utf-8")
         return hashlib.sha1(key).hexdigest()[:12]
 
     # ── Privilege model ──────────────────────────────────────────────────────
@@ -118,7 +120,8 @@ class AttackDetector:
         out = []
         for spn in self.data.get("spns", []):
             user = spn.get("user", "") if isinstance(spn, dict) else str(spn)
-            if not user:
+            # Every domain has an SPN on KRBTGT, and its key is random: not crackable.
+            if not user or self._norm(user) == "KRBTGT":
                 continue
             priv = self._is_privileged(user)
             spn_list = spn.get("spns", []) if isinstance(spn, dict) else []
@@ -132,7 +135,7 @@ class AttackDetector:
                 "description": (
                     "Service account exposes an SPN, so any authenticated user can "
                     "request a TGS and crack it offline. "
-                    + ("This account is a member of a Tier-0 group — cracking it "
+                    + ("This account is a member of a Tier-0 group: cracking it "
                        "is a direct path to Domain Admin." if priv else
                        "Prioritise if the cleartext grants onward access.")
                     + (f" SPNs: {svc}" if svc else "")
@@ -166,7 +169,7 @@ class AttackDetector:
                 "description": (
                     "Account has DONT_REQUIRE_PREAUTH set, so its AS-REP can be "
                     "requested without credentials and cracked offline."
-                    + (" Account is Tier-0 — a direct DA path." if priv else "")
+                    + (" Account is Tier-0: a direct DA path." if priv else "")
                 ),
                 "evidence": [ev("bloodhound", user, "DONT_REQ_PREAUTH=true")],
                 "commands": [
@@ -216,7 +219,7 @@ class AttackDetector:
                 "description": (
                     "Principal holds directory-replication rights "
                     f"({', '.join(sorted(rights))}) on the domain. It can replicate "
-                    "secrets from the DC — including the krbtgt hash — without "
+                    "secrets from the DC, including the krbtgt hash, without "
                     "running code on a Domain Controller."
                 ),
                 "evidence": [ev("acl", f"{principal} → {self.domain or 'domain'}", r, file=fn)
@@ -380,6 +383,8 @@ class AttackDetector:
                 if not obj.get("unconstrained_delegation"):
                     continue
                 name = obj.get("name", "")
+                if self.idx.is_dc(name):
+                    continue
                 out.append({
                     "type": "UNCONSTRAINED_DELEGATION",
                     "title": f"Unconstrained delegation: {name}",
@@ -388,9 +393,9 @@ class AttackDetector:
                     "description": (
                         f"{kind.capitalize()} '{name}' is trusted for unconstrained "
                         "delegation. Coerce a DC to authenticate to it (PrinterBug / "
-                        "PetitPotam) and capture a reusable TGT — including a DC's. "
-                        "Verify this host is not itself a Domain Controller (where "
-                        "the flag is expected)."
+                        "PetitPotam) and capture a reusable TGT, including a DC's. "
+                        "Check that this host isn't a domain controller, where "
+                        "the flag is expected."
                     ),
                     "evidence": [ev("bloodhound", name, "TRUSTED_FOR_DELEGATION=true")],
                     "commands": [
@@ -576,7 +581,7 @@ class AttackDetector:
                 "description": (
                     f"Trust to '{target}' (direction={t.get('direction','?')}, "
                     f"type={t.get('type','?')}, transitive={transitive}). "
-                    + ("Bidirectional forest trust — SID history / cross-forest "
+                    + ("Bidirectional forest trust: SID history / cross-forest "
                        "Kerberoasting may extend compromise across the boundary."
                        if (bidir and external) else
                        "Review for cross-domain escalation paths.")
@@ -675,6 +680,8 @@ class AttackDetector:
             if not u.get("admincount"):
                 continue
             name = u.get("name", "")
+            if self._norm(name) == "KRBTGT":      # always disabled, by design
+                continue
             reasons = []
             evidence = [ev("bloodhound", name, "adminCount=1")]
             if not u.get("enabled", True):
