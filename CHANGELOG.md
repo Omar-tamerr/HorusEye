@@ -16,6 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Dashboard on Windows: a file that is locked for a moment no longer shows "This
   collection no longer exists", and can no longer make saved marks look empty
   and be overwritten.
+- The dashboard's Fix plan page no longer runs past the edge of a narrow window.
 - The LinkedIn link in the README, the website and the banner.
 
 ## [3.0.0] - 2026-12-25

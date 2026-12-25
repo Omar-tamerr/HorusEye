@@ -20,7 +20,7 @@ a{color:var(--link);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .muted{color:var(--muted)}.dim{color:var(--dim)}.small{font-size:12.5px}.num{font-variant-numeric:tabular-nums}
-.row{display:flex;align-items:center;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}.right{margin-left:auto}
+.row{display:flex;align-items:center;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.right{margin-left:auto}
 .mono{font-family:Consolas,ui-monospace,Menlo,monospace}
 
 /* Shell */
