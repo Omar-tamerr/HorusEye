@@ -20,7 +20,8 @@
 <meta name="twitter:description" content="Free, open-source Active Directory attack-path dashboard. Drop a SharpHound zip, explore every route to Domain Admin, and try the fixes before you make them. No database, no Docker, nothing leaves your computer.">
 <meta name="twitter:image" content="https://omar-tamerr.github.io/HorusEye/assets/og-dashboard.png">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="assets/site.css?v=3">
+<link rel="stylesheet" href="assets/site.css?v=4">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareApplication", "name": "HorusEye", "applicationCategory": "SecurityApplication", "operatingSystem": "Windows, Linux", "url": "https://omar-tamerr.github.io/HorusEye/", "description": "Free, open-source Active Directory attack-path dashboard.", "license": "https://opensource.org/license/mit", "author": {"@type": "Person", "name": "Omar Tamer"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is my domain data uploaded anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "No. The dashboard runs on your computer and only your computer can open it. It makes no outside requests. The demo on this website uses an invented domain and doesn't accept files."}}, {"@type": "Question", "name": "Do I still need SharpHound?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, or bloodhound-python. They collect the data, HorusEye analyzes it. If you already have a BloodHound export, you can use it now."}}, {"@type": "Question", "name": "Can it replace BloodHound for me?", "acceptedAnswer": {"@type": "Answer", "text": "For finding and fixing attack paths in on-premises Active Directory, often yes. If you need Entra ID, Cypher or a server your team shares, use BloodHound. Both read the same export."}}, {"@type": "Question", "name": "Does it change anything in Active Directory?", "acceptedAnswer": {"@type": "Answer", "text": "No. It only reads the files you give it. The fix script is a file you download, review and run yourself, and it starts as a dry run."}}, {"@type": "Question", "name": "What does it cost?", "acceptedAnswer": {"@type": "Answer", "text": "Nothing. HorusEye is open source under the MIT license, for work and commercial use too."}}, {"@type": "Question", "name": "How do I know the results are right?", "acceptedAnswer": {"@type": "Answer", "text": "Every step shows the evidence behind it, and the code and its tests are public. HorusEye also says what it doesn't check: see the limits in the analysis guide."}}]}]}</script>
 </head>
 <body id="top">
 
@@ -32,10 +33,10 @@
     </a>
     <button class="navtoggle" aria-label="menu" onclick="document.querySelector('.links').classList.toggle('open')">☰</button>
     <div class="links">
-      <a href="#dashboard">Dashboard</a>
+      <a href="try/">Live demo</a>
       <a href="#compare">Compare</a>
       <a href="#features">Features</a>
-      <a href="#demo">Report demo</a>
+      <a href="#questions">Questions</a>
       <a href="#install">Install</a>
       <a class="gh" href="https://github.com/Omar-tamerr/HorusEye" target="_blank" rel="noopener">GitHub ★</a>
     </div>
@@ -46,9 +47,9 @@
   <div class="wrap">
     <h1>See who can take over your domain.<br><span class="r">Then stop it.</span></h1>
     <p class="sub">HorusEye is a free Active Directory dashboard that runs on your computer. Drop in a SharpHound zip, follow every route to Domain Admin, and find the <b>fewest changes that cut every user off</b>.</p>
-    <div class="cmd herocmd"><span class="p">$</span><code id="c0">horuseye dashboard</code><button onclick="cp('c0',this)">copy</button></div>
     <div class="cta">
-      <a class="btn primary" href="#install">Install it</a>
+      <a class="btn primary" href="try/">Try it in your browser</a>
+      <a class="btn ghost" href="#install">Install it free</a>
       <a class="btn ghost" href="https://github.com/Omar-tamerr/HorusEye" target="_blank" rel="noopener">View on GitHub</a>
     </div>
     <div class="badges">
@@ -70,7 +71,8 @@
       <div class="screen" id="shot" role="tabpanel" aria-labelledby="t-overview" tabindex="0">
         <img id="shotimg" src="assets/dashboard-overview.png" width="1800" height="1125" alt="The Overview page: 64 of 457 users can take over LUXOR.LAB, down from 457 in September, with the easiest serious fixes listed first.">
       </div>
-      <p class="note">The real dashboard, on the sample domain that comes with it. Every name is invented.</p>
+      <p class="golive"><a class="btn ghost" id="golive" href="try/#/overview">Open this page live</a></p>
+      <p class="note">The real dashboard on an invented domain. Nothing to install, no sign-up.</p>
     </div>
   </div>
 </header>
@@ -126,7 +128,18 @@
   </div>
 </section>
 
-<section id="demo" class="demo gap">
+<section id="who" class="gap">
+  <div class="wrap">
+    <h2>Made for the whole job</h2>
+    <div class="grid who">
+      <div class="card"><h3>Penetration testers</h3><p>Mark the accounts you own and see how far they get. Every step has its evidence and a command to validate it, and the report is ready when you are.</p></div>
+      <div class="card"><h3>Active Directory teams</h3><p>Get a short list of changes in order, with the effort and who loses access. Test the plan on the page before anyone touches the domain.</p></div>
+      <div class="card"><h3>Consultants</h3><p>Keep each client's data on your own machine. Come back in three months, load the new export, and show what improved.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo" class="demo">
   <div class="wrap">
     <h2>The report you can send to others</h2>
     <p class="lead">One HTML file that opens in any browser, with nothing to install. This one is live: apply the four fixes and watch exposure fall from 100% to zero.</p>
@@ -135,10 +148,24 @@
   </div>
 </section>
 
+<section id="questions" class="gap">
+  <div class="wrap">
+    <h2>Before you install it</h2>
+    <div class="faq">
+      <details><summary>Is my domain data uploaded anywhere?</summary><p>No. The dashboard runs on your computer and only your computer can open it. It makes no outside requests. The demo on this website uses an invented domain and doesn't accept files.</p></details>
+      <details><summary>Do I still need SharpHound?</summary><p>Yes, or bloodhound-python. They collect the data, HorusEye analyzes it. If you already have a BloodHound export, you can use it now.</p></details>
+      <details><summary>Can it replace BloodHound for me?</summary><p>For finding and fixing attack paths in on-premises Active Directory, often yes. If you need Entra ID, Cypher or a server your team shares, use BloodHound. Both read the same export.</p></details>
+      <details><summary>Does it change anything in Active Directory?</summary><p>No. It only reads the files you give it. The fix script is a file you download, review and run yourself, and it starts as a dry run.</p></details>
+      <details><summary>What does it cost?</summary><p>Nothing. HorusEye is open source under the MIT license, for work and commercial use too.</p></details>
+      <details><summary>How do I know the results are right?</summary><p>Every step shows the evidence behind it, and the code and its tests are public. HorusEye also says what it doesn't check: see the <a href="https://github.com/Omar-tamerr/HorusEye/blob/main/docs/analysis.md#domain-exposure">limits in the analysis guide</a>.</p></details>
+    </div>
+  </div>
+</section>
+
 <section id="install" class="install">
   <div class="wrap">
-    <h2>Running in a minute</h2>
-    <p class="lead">You need Python 3.8 or later, on Linux or Windows. No data at hand? The dashboard has a sample domain inside.</p>
+    <h2>Install it with one command</h2>
+    <p class="lead">You need Python 3.8 or later, on Linux or Windows. No data at hand? The same sample domain is built in.</p>
     <div class="box">
       <div class="cmd"><span class="p">$</span><code id="c1">pip install git+https://github.com/Omar-tamerr/HorusEye</code><button onclick="cp('c1',this)">copy</button></div>
       <div class="cmd"><span class="p">$</span><code id="c2">horuseye dashboard</code><button onclick="cp('c2',this)">copy</button></div>
@@ -180,7 +207,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.links a'),function(a){
   var tabs=Array.prototype.slice.call(document.querySelectorAll('.tabs [role=tab]')),img=document.getElementById('shotimg');
   function show(t,focus){
     tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;});
-    img.src=t.dataset.src;img.alt=t.dataset.alt;document.getElementById('q').textContent=t.dataset.q;
+    img.src=t.dataset.src;img.alt=t.dataset.alt;document.getElementById('q').textContent=t.dataset.q;document.getElementById('golive').href='try/#/'+t.id.slice(2);
     var s=document.getElementById('shot');s.setAttribute('aria-labelledby',t.id);s.scrollLeft=0;if(focus)t.focus();
   }
   tabs.forEach(function(t,i){

@@ -16,6 +16,9 @@ horuseye dashboard 20261201090000_BloodHound.zip
 
 ![The Explore page: a route from a help desk member to the domain, with the password-reset step explained](assets/dashboard-explore.png)
 
+Want to look first? [Try it in your browser](https://omar-tamerr.github.io/HorusEye/try/), on the
+sample domain. The online demo doesn't take files.
+
 ## What is on each page
 
 | Page | Use it to |

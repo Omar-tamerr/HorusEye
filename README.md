@@ -12,14 +12,14 @@ explore every route, and try the fixes before you make them.
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[**Live demo**](https://omar-tamerr.github.io/HorusEye/exposure-demo.html) ·
+[**Try it in your browser**](https://omar-tamerr.github.io/HorusEye/try/) ·
 [Website](https://omar-tamerr.github.io/HorusEye/) ·
 [Documentation](#documentation) ·
 [Changelog](CHANGELOG.md)
 
-<a href="docs/dashboard.md"><img src="docs/assets/demo.gif" alt="The HorusEye dashboard on an invented domain: a SharpHound zip is dropped on the page, 64 of 457 users can take over the domain, a three-step route is explained, and five fixes take the count to 0" width="460"></a>
+<a href="https://omar-tamerr.github.io/HorusEye/try/"><img src="docs/assets/demo.gif" alt="The HorusEye dashboard on an invented domain: a SharpHound zip is dropped on the page, 64 of 457 users can take over the domain, a three-step route is explained, and five fixes take the count to 0" width="460"></a>
 
-<sub>The dashboard on an invented domain. The live demo is the report you can send to others.</sub>
+<sub>Click to try it live, on an invented domain. Nothing to install.</sub>
 
 </div>
 

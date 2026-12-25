@@ -6,7 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- The dashboard can be tried on the website, with nothing to install.
+
 ### Fixed
+- Routes that pass through another user's account now include the groups every
+  user is in. Clicking such a membership explains it instead of showing an error.
+- Looking at routes no longer changes the number of relationships that are gone
+  or new on the Progress page.
 - The dashboard on Windows could show a connection error instead of the reason
   when it refused a file.
 

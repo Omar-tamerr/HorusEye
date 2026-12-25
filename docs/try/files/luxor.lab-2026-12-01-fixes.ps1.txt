@@ -1,0 +1,192 @@
+﻿# HorusEye v3.0.1 fix script for LUXOR.LAB, generated 2026-12-01
+#
+# READ THIS FIRST
+#  * Read the whole script, and test it in a lab, before using it in production.
+#  * By default nothing is changed: it reads the directory and reports.
+#      .\fixes.ps1                          dry run
+#      .\fixes.ps1 -Only 1,3                dry run of two changes
+#      .\fixes.ps1 -Apply                   ask, back up, change and check, one by one
+#      .\fixes.ps1 -Rollback BACKUP.json    undo, newest change first
+#  * Needs the ActiveDirectory module (RSAT) and an account allowed to make the changes.
+#  * HorusEye sees only what was collected. Check with the owner of each object first.
+#
+# Changes:
+#   1. [Exposure plan, automated, effort Medium] Remove replication rights (Get-Changes / Get-Changes-All) from SVC-BACKUP.
+#   2. [Exposure plan, manual, effort Low] Remove the GenericWrite permission GPO-EDITORS holds on DC SECURITY BASELINE.
+#   3. [Exposure plan, automated, effort High] Disable unconstrained delegation on PRINT01.LUXOR.LAB (use constrained or resource-based delegation).
+#   4. [Exposure plan, manual, effort Medium] Keep ADM-KARIM off APP01.LUXOR.LAB: Tier-0 accounts should only sign in to Tier-0 systems.
+#   5. [Exposure plan, manual, effort Medium] Keep ADM-NOUR off WS-0042.LUXOR.LAB: Tier-0 accounts should only sign in to Tier-0 systems.
+#   6. [Quick Win, automated, effort Low] Remove the password-reset right HELPDESK holds on SVC-BACKUP.
+#   7. [Quick Win, manual, effort Low] Remove the GenericAll permission SERVER-OPS holds on APPLICATIONS.
+#   8. [Quick Win, automated, effort Low] Remove the GenericWrite permission HR holds on SVC-WEB.
+
+[CmdletBinding()]
+param(
+    [switch]$Apply,
+    [int[]]$Only,
+    [string]$BackupPath = (Join-Path (Get-Location) ("horuseye-backup-{0:yyyyMMdd-HHmmss}.json" -f (Get-Date))),
+    [string]$Rollback,
+    [switch]$Yes,
+    [switch]$Force
+)
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+$Data = ConvertFrom-Json '{"domain":"LUXOR.LAB","domainSid":"S-1-5-21-3141592653-2718281828-1618033988","steps":[{"id":"DCSync:SVC-BACKUP->LUXOR.LAB","fix":"Remove replication rights (Get-Changes / Get-Changes-All) from SVC-BACKUP.","effect":"SVC-BACKUP loses only this right: replicate domain secrets (DCSync).","effort":"Medium","action":"remove-ace","principal":"S-1-5-21-3141592653-2718281828-1618033988-1584","target":"S-1-5-21-3141592653-2718281828-1618033988","principalName":"SVC-BACKUP@LUXOR.LAB","targetName":"LUXOR.LAB","rights":[{"need":256,"strip":256,"objectType":"1131f6aa-9c07-11d1-f79f-00c04fc2dcd2"},{"need":256,"strip":256,"objectType":"1131f6ad-9c07-11d1-f79f-00c04fc2dcd2"},{"need":256,"strip":256,"objectType":"89e95b76-444d-4c62-991a-0facbeda640c"}],"manual":"","n":1,"part":"Exposure plan"},{"id":"ACL:genericwrite:GPO-EDITORS->DC SECURITY BASELINE","fix":"Remove the GenericWrite permission GPO-EDITORS holds on DC SECURITY BASELINE.","effect":"GPO-EDITORS\u0027s 4 members (JANA.LABIB, RAMI.TAWFIK, SVC-REPORTS, ZEYAD.BADAWI) lose only this right: GenericWrite over DC SECURITY BASELINE.","effort":"Low","action":"manual","principal":"S-1-5-21-3141592653-2718281828-1618033988-1591","target":"","principalName":"GPO-EDITORS@LUXOR.LAB","targetName":"DC SECURITY BASELINE@LUXOR.LAB","rights":[],"manual":"GPO rights live in Active Directory and in SYSVOL. Use Group Policy Management, Delegation tab, which updates both.","n":2,"part":"Exposure plan"},{"id":"Unconstrained:PRINT01.LUXOR.LAB->LUXOR.LAB","fix":"Disable unconstrained delegation on PRINT01.LUXOR.LAB (use constrained or resource-based delegation).","effect":"PRINT01.LUXOR.LAB loses unconstrained delegation.","effort":"High","action":"clear-unconstrained","principal":"S-1-5-21-3141592653-2718281828-1618033988-1605","target":"S-1-5-21-3141592653-2718281828-1618033988-1605","principalName":"PRINT01.LUXOR.LAB","targetName":"PRINT01.LUXOR.LAB","rights":[],"manual":"","n":3,"part":"Exposure plan"},{"id":"HasSession:APP01.LUXOR.LAB->ADM-KARIM","fix":"Keep ADM-KARIM off APP01.LUXOR.LAB: Tier-0 accounts should only sign in to Tier-0 systems.","effect":"No permission is removed: ADM-KARIM stops signing in to APP01.LUXOR.LAB.","effort":"Medium","action":"manual","principal":"S-1-5-21-3141592653-2718281828-1618033988-1602","target":"S-1-5-21-3141592653-2718281828-1618033988-1101","principalName":"APP01.LUXOR.LAB","targetName":"ADM-KARIM@LUXOR.LAB","rights":[],"manual":"A sign-in habit, not a permission. Sign the account out, then enforce it with a deny-logon GPO or an authentication policy silo.","n":4,"part":"Exposure plan"},{"id":"HasSession:WS-0042.LUXOR.LAB->ADM-NOUR","fix":"Keep ADM-NOUR off WS-0042.LUXOR.LAB: Tier-0 accounts should only sign in to Tier-0 systems.","effect":"No permission is removed: ADM-NOUR stops signing in to WS-0042.LUXOR.LAB.","effort":"Medium","action":"manual","principal":"S-1-5-21-3141592653-2718281828-1618033988-1649","target":"S-1-5-21-3141592653-2718281828-1618033988-1100","principalName":"WS-0042.LUXOR.LAB","targetName":"ADM-NOUR@LUXOR.LAB","rights":[],"manual":"A sign-in habit, not a permission. Sign the account out, then enforce it with a deny-logon GPO or an authentication policy silo.","n":5,"part":"Exposure plan"},{"id":"ForceChangePassword:HELPDESK->SVC-BACKUP","fix":"Remove the password-reset right HELPDESK holds on SVC-BACKUP.","effect":"HELPDESK\u0027s 14 members (AMIRA.FATHY, BASMA.NAGUIB, DALIA.ABBAS, DALIA.MANSOUR +10 more) lose only this right: reset SVC-BACKUP\u0027s password.","effort":"Low","action":"remove-ace","principal":"S-1-5-21-3141592653-2718281828-1618033988-1587","target":"S-1-5-21-3141592653-2718281828-1618033988-1584","principalName":"HELPDESK@LUXOR.LAB","targetName":"SVC-BACKUP@LUXOR.LAB","rights":[{"need":256,"strip":256,"objectType":"00299570-246d-11d0-a768-00aa006e0529"}],"manual":"","n":6,"part":"Quick Win"},{"id":"ACL:genericall:SERVER-OPS->APPLICATIONS","fix":"Remove the GenericAll permission SERVER-OPS holds on APPLICATIONS.","effect":"SERVER-OPS\u0027s 9 members (ADAM.WAHBA, AMIRA.QASIM, BASMA.DARWISH, EMAD.LABIB +5 more) lose only this right: GenericAll over APPLICATIONS.","effort":"Low","action":"manual","principal":"S-1-5-21-3141592653-2718281828-1618033988-1590","target":"","principalName":"SERVER-OPS@LUXOR.LAB","targetName":"APPLICATIONS@LUXOR.LAB","rights":[],"manual":"The export has no SID for one side of this relationship, so it can\u0027t be found safely.","n":7,"part":"Quick Win"},{"id":"ACL:genericwrite:HR->SVC-WEB","fix":"Remove the GenericWrite permission HR holds on SVC-WEB.","effect":"HR\u0027s 55 members (ADAM.DARWISH, ADAM.QASIM, AMIRA.DARWISH, AMIRA.HABIB +51 more) lose only this right: GenericWrite over SVC-WEB.","effort":"Low","action":"remove-ace","principal":"S-1-5-21-3141592653-2718281828-1618033988-1594","target":"S-1-5-21-3141592653-2718281828-1618033988-1586","principalName":"HR@LUXOR.LAB","targetName":"SVC-WEB@LUXOR.LAB","rights":[{"need":32,"strip":40,"objectType":"00000000-0000-0000-0000-000000000000"}],"manual":"","n":8,"part":"Quick Win"}]}'
+$Results = New-Object System.Collections.ArrayList
+$Backup = New-Object System.Collections.ArrayList
+
+function Write-Result($n, $state, $text) {
+    $color = switch ($state) { 'CHANGED' {'Green'} 'RESTORED' {'Green'} 'OK' {'Green'} 'WOULD CHANGE' {'Yellow'}
+                               'MANUAL' {'Cyan'} 'FAILED' {'Red'} default {'Gray'} }
+    Write-Host ("{0,3}. {1,-13} {2}" -f $n, $state, $text) -ForegroundColor $color
+    [void]$Results.Add($state)
+}
+function Find-BySid([string]$sid) {
+    if ($sid -notmatch '^S-1-[0-9-]+$') { throw "Not a SID: $sid" }
+    $found = @(Get-ADObject -Filter "objectSid -eq '$sid'" -Properties objectSid, adminCount)
+    if ($found.Count -ne 1) { throw "Found $($found.Count) objects with SID $sid" }
+    $found[0]
+}
+function Confirm-Step($text) {
+    if ($Yes) { return $true }
+    (Read-Host "     $text [y/N]") -match '^(y|yes)$'
+}
+function Save-Backup($entry) {
+    [void]$Backup.Add($entry)
+    $doc = @{ schema = 'horuseye.fix-backup/1'; domain = $Data.domain; entries = @($Backup) }
+    ConvertTo-Json -InputObject $doc -Depth 6 | Set-Content -LiteralPath $BackupPath -Encoding UTF8
+}
+
+# --- permission entries --------------------------------------------------------
+function Test-Rule($rule, $sid, $right) {
+    $bits = [int]$rule.ActiveDirectoryRights
+    ($rule.AccessControlType -eq 'Allow') -and ($rule.IdentityReference.Value -eq $sid) -and
+        ($rule.ObjectType -eq [guid]$right.objectType) -and (($bits -band [int]$right.need) -eq [int]$right.need)
+}
+function Get-MatchingRules($acl, $sid, $rights, [bool]$inherited) {
+    $type = [System.Security.Principal.SecurityIdentifier]
+    @($acl.GetAccessRules((-not $inherited), $inherited, $type) | Where-Object {
+        $rule = $_; @($rights | Where-Object { Test-Rule $rule $sid $_ }).Count -gt 0 })
+}
+function Remove-Rights($acl, $sid, $rights) {
+    # Take away only the named right; anything else in the same entry stays.
+    foreach ($rule in (Get-MatchingRules $acl $sid $rights $false)) {
+        $left = [int]$rule.ActiveDirectoryRights
+        foreach ($right in $rights) { if (Test-Rule $rule $sid $right) { $left = $left -band (-bnot [int]$right.strip) } }
+        [void]$acl.RemoveAccessRuleSpecific($rule)
+        if ($left -ne 0) {
+            $acl.AddAccessRule((New-Object System.DirectoryServices.ActiveDirectoryAccessRule(
+                $rule.IdentityReference, [System.DirectoryServices.ActiveDirectoryRights]$left,
+                $rule.AccessControlType, $rule.ObjectType, $rule.InheritanceType, $rule.InheritedObjectType)))
+        }
+    }
+}
+function Get-Sddl($acl) { $acl.GetSecurityDescriptorSddlForm('Access') }
+
+# --- one step ------------------------------------------------------------------
+function Invoke-Step($s) {
+    if ($s.action -eq 'manual') { Write-Result $s.n 'MANUAL' "$($s.fix) $($s.manual)"; return }
+    $target = Find-BySid $s.target
+    $dn = $target.DistinguishedName
+    $entry = @{ n = $s.n; action = $s.action; target = $s.target; principal = $s.principal; fix = $s.fix }
+    switch ($s.action) {
+        'remove-member' {
+            $check = { @(Get-ADGroup -Identity $dn -Properties member | ForEach-Object { $_.member }) -contains $member.DistinguishedName }
+            $member = Find-BySid $s.principal
+            $change = { Remove-ADGroupMember -Identity $dn -Members $member.DistinguishedName -Confirm:$false }
+        }
+        'clear-unconstrained' {
+            $check = { (Get-ADComputer -Identity $dn -Properties TrustedForDelegation).TrustedForDelegation }
+            $change = { Set-ADAccountControl -Identity $dn -TrustedForDelegation $false }
+        }
+        'clear-rbcd' {
+            $who = (Find-BySid $s.principal).DistinguishedName
+            $read = { @((Get-ADComputer -Identity $dn -Properties PrincipalsAllowedToDelegateToAccount).PrincipalsAllowedToDelegateToAccount | Where-Object { $_ }) }
+            $check = { (& $read) -contains $who }
+            $entry.before = @(& $read)
+            $change = {
+                $rest = @((& $read) | Where-Object { $_ -ne $who })
+                if ($rest.Count) { Set-ADComputer -Identity $dn -PrincipalsAllowedToDelegateToAccount $rest }
+                else { Set-ADComputer -Identity $dn -Clear 'msDS-AllowedToActOnBehalfOfOtherIdentity' }
+            }
+        }
+        'remove-ace' {
+            $path = "AD:\$dn"
+            $check = { @(Get-MatchingRules (Get-Acl -Path $path) $s.principal $s.rights $false).Count -gt 0 }
+            if (@(Get-MatchingRules (Get-Acl -Path $path) $s.principal $s.rights $true).Count) {
+                Write-Result $s.n 'MANUAL' "$($s.fix) The permission is inherited: remove it on the parent OU, where it affects everything below."
+                if (-not (& $check)) { return }
+            }
+            $acl = Get-Acl -Path $path
+            $entry.before = Get-Sddl $acl
+            Remove-Rights $acl $s.principal $s.rights
+            $entry.after = Get-Sddl $acl
+            $change = { Set-Acl -Path $path -AclObject $acl }
+        }
+        default { throw "Unknown action $($s.action)" }
+    }
+    if (-not (& $check)) { Write-Result $s.n 'ALREADY DONE' $s.fix; return }
+    if (-not $Apply) { Write-Result $s.n 'WOULD CHANGE' "$($s.fix) $($s.effect)"; return }
+    if (-not (Confirm-Step "$($s.n). $($s.fix) $($s.effect) Apply?")) { Write-Result $s.n 'SKIPPED' $s.fix; return }
+    Save-Backup $entry
+    & $change
+    if (& $check) { throw 'The change did not take effect.' }
+    if ($s.action -eq 'remove-ace') {
+        # What was stored can be ordered differently from what was sent.
+        $entry.after = Get-Sddl (Get-Acl -Path $path); $Backup.RemoveAt($Backup.Count - 1); Save-Backup $entry
+    }
+    Write-Result $s.n 'CHANGED' $s.fix
+    if ($target.adminCount -eq 1 -and $s.action -eq 'remove-ace') {
+        Write-Host '     Protected account: SDProp re-applies AdminSDHolder within the hour. Check that the permission is not set there too.' -ForegroundColor Yellow
+    }
+}
+
+# --- rollback ------------------------------------------------------------------
+function Invoke-Rollback($file) {
+    $doc = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+    if ($doc.schema -ne 'horuseye.fix-backup/1') { throw "$file is not a HorusEye backup." }
+    if ($doc.domain -ne $Data.domain) { throw "This backup is for $($doc.domain), not $($Data.domain)." }
+    $entries = @($doc.entries); [array]::Reverse($entries)
+    foreach ($b in $entries) {
+        try {
+            if (-not (Confirm-Step "Undo $($b.n). $($b.fix)")) { Write-Result $b.n 'SKIPPED' $b.fix; continue }
+            $dn = (Find-BySid $b.target).DistinguishedName
+            switch ($b.action) {
+                'remove-member' { Add-ADGroupMember -Identity $dn -Members (Find-BySid $b.principal).DistinguishedName }
+                'clear-unconstrained' { Set-ADAccountControl -Identity $dn -TrustedForDelegation $true }
+                'clear-rbcd' { Set-ADComputer -Identity $dn -PrincipalsAllowedToDelegateToAccount @($b.before) }
+                'remove-ace' {
+                    $acl = Get-Acl -Path "AD:\$dn"
+                    if ((Get-Sddl $acl) -ne $b.after -and -not $Force) {
+                        throw 'The permissions were edited since this change. Restoring would undo those edits too; use -Force if that is what you want.'
+                    }
+                    $acl.SetSecurityDescriptorSddlForm($b.before, 'Access')
+                    Set-Acl -Path "AD:\$dn" -AclObject $acl
+                }
+                default { throw "Unknown action $($b.action)" }
+            }
+            Write-Result $b.n 'RESTORED' $b.fix
+        } catch { Write-Result $b.n 'FAILED' "$($b.fix) $($_.Exception.Message)" }
+    }
+}
+
+# --- main ----------------------------------------------------------------------
+Import-Module ActiveDirectory
+$here = Get-ADDomain
+if ($Data.domainSid -and $here.DomainSID.Value -ne $Data.domainSid) {
+    throw "Connected to $($here.DNSRoot), but this script was made for $($Data.domain)."
+}
+if ($Rollback) { Invoke-Rollback $Rollback }
+else {
+    if ($Apply) { Write-Host "Applying to $($Data.domain). Backup: $BackupPath" -ForegroundColor Yellow }
+    else { Write-Host "Dry run on $($Data.domain): nothing will be changed." -ForegroundColor Cyan }
+    foreach ($s in @($Data.steps)) {
+        if ($Only -and ($Only -notcontains $s.n)) { continue }
+        try { Invoke-Step $s } catch { Write-Result $s.n 'FAILED' "$($s.fix) $($_.Exception.Message)" }
+    }
+}
+Write-Host ''
+$Results | Group-Object | Sort-Object Name | ForEach-Object { Write-Host ("{0}: {1}" -f $_.Name, $_.Count) }
+if ($Apply -and $Backup.Count) { Write-Host "To undo: rerun this script with -Rollback '$BackupPath'" }
+if ($Results -contains 'FAILED') { exit 1 }

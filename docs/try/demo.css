@@ -1,0 +1,15 @@
+/* The website's bar above the dashboard. app.css is an exact copy of the tool's. */
+:root{--bar:46px}
+#demobar{position:fixed;inset:0 0 auto 0;height:var(--bar);z-index:70;display:flex;align-items:center;gap:18px;padding:0 16px;background:#e4002b;color:#fff;font-size:14px}
+#demobar a{color:#fff;font-weight:600;white-space:nowrap}
+#demobar .what{white-space:nowrap}
+#demobar nav{display:flex;gap:6px;margin-left:auto}
+#demobar nav a{padding:5px 11px;border-radius:7px;background:rgba(0,0,0,.2)}
+#demobar nav a:hover,#demobar nav a.on{background:rgba(0,0,0,.42);text-decoration:none}
+#demobar .get{background:#fff;color:#a8001f;padding:5px 13px;border-radius:7px}
+#demobar :focus-visible{outline:2px solid #fff;outline-offset:2px}
+#app{height:calc(100% - var(--bar));margin-top:var(--bar)}
+/* The demo never takes files. */
+.drop,#sample{display:none!important}
+@media (max-width:1080px){.explore.detail .pane.info,.split.open>.pane.info{top:calc(56px + var(--bar))}#demobar .what span{display:none}}
+@media (max-width:760px){#demobar{gap:10px;padding:0 10px;font-size:13px}#demobar .what{display:none}#demobar nav a{padding:5px 8px;font-size:0}#demobar nav a::first-letter{font-size:13px}#demobar .get{margin-left:auto}#demobar nav{margin-left:0}}

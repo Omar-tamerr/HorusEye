@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Try the HorusEye dashboard in your browser</title>
+<meta name="description" content="The real HorusEye dashboard on an invented Active Directory domain. Explore attack paths to Domain Admin and try the fixes. Nothing to install.">
+<link rel="canonical" href="https://omar-tamerr.github.io/HorusEye/try/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://omar-tamerr.github.io/HorusEye/try/">
+<meta property="og:title" content="Try the HorusEye dashboard in your browser">
+<meta property="og:description" content="Explore attack paths to Domain Admin on an invented domain, and try the fixes. Nothing to install.">
+<meta property="og:image" content="https://omar-tamerr.github.io/HorusEye/assets/og-dashboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header id="demobar">
+  <a class="home" href="../">← HorusEye</a>
+  <span class="what"><b>Live demo</b><span> on invented data</span></span>
+  <nav aria-label="Guided tour">
+    <a href="#/overview">1. See the risk</a>
+    <a href="#/explore">2. Follow a route</a>
+    <a href="#/fix">3. Try the fixes</a>
+  </nav>
+  <a class="get" href="../#install">Get it free</a>
+</header>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>The demo needs JavaScript.</noscript>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

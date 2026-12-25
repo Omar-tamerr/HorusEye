@@ -173,6 +173,7 @@ class Workspace:
         self.broad = self.g._broad_nodes()
         self.broad_hit = any(b in self.reach for b in self.broad)
         self._rel: Dict[str, tuple] = {}
+        self._implied: Dict[str, Edge] = {}           # shown in routes, but not in the data
         for edges in self.g.adj.values():
             for e in edges:
                 self._rel.setdefault(self.g.rel_id(e), self.g.edge_key(e))
@@ -526,6 +527,13 @@ class Workspace:
                    kept=(e.src, e.dst) in self.g.parse_keep(self.keep))
         return out
 
+    def _everyone_groups(self, n: str) -> List[Edge]:
+        """The groups every user is in, which no member list shows."""
+        if self.obj.get(n, {}).get("kind") != "user":
+            return []
+        return [Edge(n, x, "MemberOf", "every domain user is a member", kind="implicit")
+                for x in sorted(self.broad) if x != n]
+
     def _find(self, rel: str) -> Optional[Edge]:
         key = self._rel.get(rel)
         for e in (self.g.adj.get(key[0], []) if key else ()):
@@ -535,7 +543,7 @@ class Workspace:
             for e in edges:
                 if self.g.rel_id(e) == rel:
                     return e
-        return None
+        return self._implied.get(rel)
 
     # ── What-if ──────────────────────────────────────────────────────────────
     def whatif(self, cuts: Iterable[str], cracked: Iterable[str] = ()) -> Dict:
@@ -564,14 +572,12 @@ class Workspace:
                         if not b else "The start and the end are the same object.")
         skip = set(skip)
         dist, parents, q = {start: 0}, {}, deque([start])
-        every = [Edge(start, x, "MemberOf", "every domain user is a member", kind="implicit")
-                 for x in sorted(self.broad) if x != start] if self.obj[start]["kind"] == "user" else []
         best = None
         while q:
             n = q.popleft()
             if best is not None and dist[n] >= best:
                 break
-            for e in (every if n == start else []) + self.out(n, remote):
+            for e in self._everyone_groups(n) + [x for x in self.out(n, remote) if x.kind != "implicit"]:
                 if e.type in skip or e.trust in _CONDITIONAL_TRUST:
                     continue
                 if e.dst not in dist:
@@ -598,7 +604,7 @@ class Workspace:
                     todo.append(e.src)
         for e in edges:
             if e.kind == "implicit":
-                self._rel.setdefault(self.g.rel_id(e), self.g.edge_key(e))
+                self._implied[self.g.rel_id(e)] = e
         out = self.graph(edges, [start])
         for v in out["nodes"]:
             v["depth"] = dist.get(v["id"], 0)

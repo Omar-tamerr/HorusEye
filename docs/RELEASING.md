@@ -25,7 +25,9 @@ changes, MINOR for backward-compatible features, PATCH for fixes.
     `demo.html`). Enable it once under **Settings → Pages → Source: `main` /
     `/docs`**; it publishes to `https://omar-tamerr.github.io/HorusEye/`. When the
     explorer or the example data changes, rebuild the live demo with
-    `python scripts/build_demo.py`. When the branding changes, rebuild the
+    `python scripts/build_demo.py` and
+    `python scripts/build_dashboard_demo.py` (the dashboard on the website;
+    a test fails if it is out of date). When the branding changes, rebuild the
     link-preview image with `python scripts/make_og_image.py` (needs Pillow).
     After deploying, paste the site URL into LinkedIn's Post Inspector to
     refresh any cached preview.

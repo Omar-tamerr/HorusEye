@@ -55,7 +55,7 @@ nav .gh:hover{border-color:var(--red)}
 .badges img{height:20px}
 
 /* ── Dashboard tabs ── */
-.cmd.herocmd{max-width:340px;margin:0 auto 18px;text-align:left}
+.golive{margin:18px 0 0}.golive .btn{display:inline-block}
 .dash{margin-top:44px;scroll-margin-top:76px}
 .tabs{display:inline-flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;max-width:100%}
 .tabs button{background:none;border:0;color:var(--muted);font:600 15px/1 inherit;font-family:inherit;padding:11px 20px;border-radius:9px;cursor:pointer}
@@ -111,6 +111,14 @@ table.cmp .y{color:#3fcf7f}table.cmp .n{color:#ff8a5c}
 .note{text-align:center;color:#8b8b95;font-size:13px;margin-top:14px}
 @media(max-width:640px){table.cmp{min-width:0;font-size:13px;table-layout:fixed}table.cmp th,table.cmp td{padding:10px 8px;overflow-wrap:anywhere}
   table.cmp th:first-child{width:27%}table.cmp th{font-size:11px;letter-spacing:0}}
+
+/* questions */
+.faq{max-width:780px;margin:24px auto 0}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;padding:15px 4px;font-size:17px;font-weight:600}
+.faq summary:hover{color:#fff}.faq summary::marker{color:var(--red2)}
+.faq p{margin:0;padding:0 4px 18px 22px;color:var(--muted)}
+.who{margin-top:26px}
 
 /* demo */
 .demo{text-align:center}
