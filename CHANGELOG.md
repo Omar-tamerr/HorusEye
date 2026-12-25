@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-25
+
 ### Fixed
 - "If cracked" now tells you to take a service account out of its Tier-0 group
   (named, also when it is nested), give it only the rights it needs and clear
@@ -461,6 +463,7 @@ and restructures the project into a proper installable package.
   hash-cracking engine, password sprayer, wordlist generator, lateral-movement
   mapper, attack timeline, team collaboration, and HTML/JSON reporting.
 
+[3.0.1]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v3.0.1
 [3.0.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v3.0.0
 [2.6.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.6.0
 [2.5.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.5.0

@@ -8,7 +8,7 @@ Drop a SharpHound zip on a local dashboard. See who can take over the domain,
 explore every route, and try the fixes before you make them.
 
 [![CI](https://github.com/Omar-tamerr/HorusEye/actions/workflows/ci.yml/badge.svg)](https://github.com/Omar-tamerr/HorusEye/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-3.0.0-red)
+![Version](https://img.shields.io/badge/version-3.0.1-red)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
