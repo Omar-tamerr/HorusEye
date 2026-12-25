@@ -688,7 +688,7 @@ var ELABEL = {MemberOf:"Member of",AdminTo:"Admin to",HasSession:"Has session",
   ForceChangePassword:"Reset password",AddMember:"Add member",DCSync:"DCSync",
   Unconstrained:"Unconstrained deleg.",ConstrainedDeleg:"Constrained deleg.",
   Reaches:"Reaches",ExecutesAs:"Acts as",AllowedToAct:"RBCD",HasSIDHistory:"SID history",
-  ReadLAPSPassword:"Reads LAPS",ReadGMSAPassword:"Reads gMSA",GPLink:"GPO applies"};
+  ReadLAPSPassword:"Reads LAPS",ReadGMSAPassword:"Reads gMSA",GPLink:"GPO applies",Contains:"Contains"};
 function trustTag(t){return t==="validated"?'<span class="tag green">validated</span>'
   :(t&&t!=="observed"?'<span class="tag amber">'+esc(t.replace("_"," "))+'</span>':'');}
 function edgeLabel(e){
@@ -714,6 +714,7 @@ function explain(e){
     case "HasSIDHistory": return a+" carries "+b+"'s SID in its SID history, so it already holds "+b+"'s rights.";
     case "ReadLAPSPassword": return a+" can read the local administrator password of "+b+" (LAPS).";
     case "ReadGMSAPassword": return a+" can retrieve the managed password of "+b+".";
+    case "Contains": return b+" is inside "+a+": a permission set on "+a+" is inherited by it, unless its inheritance is turned off.";
     case "GPLink": return "The GPO "+a+" applies to "+b+": whoever can edit the GPO can run code on it. Security filtering isn't in the data.";
     case "ADCS": var d=String(e.detail||""),i=d.indexOf(":");
       return a+" can abuse certificate services ("+esc(i>0?d.slice(0,i):"ADCS")+"): "+esc(i>0?d.slice(i+1).trim():d)+".";

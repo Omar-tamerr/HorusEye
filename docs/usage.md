@@ -2,7 +2,7 @@
 
 [Installation](#installation) · [Input sources](#input-sources) · [More examples](#more-examples) · [Reports](#reports) · [AI analysis](#ai-analysis) · [CLI reference](#full-cli-reference)
 
-Back to the [README](../README.md).
+Back to the [README](../README.md). For the browser version, see the [dashboard guide](dashboard.md).
 
 ## Installation
 

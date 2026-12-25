@@ -34,6 +34,8 @@ input and configuration always produce the same findings, paths and report bytes
 | Exit | `core/exit_codes.py` | Automation exit-code taxonomy (0/1/2/3) |
 | Report | `reports/report_generator.py` | CLI tables, self-contained HTML, Markdown (Mermaid), versioned JSON |
 | AI | `ai/claude_analyzer.py`, `ai/redaction.py` | Optional narratives; local redaction; strict output validation |
+| Dashboard | `dashboard/engine.py`, `queries.py` | One analyzed collection: search, details, routes, what-if, and the ready-made questions |
+| Dashboard | `dashboard/store.py`, `server.py`, `static/` | Collections and marks on disk; the local web server (its security model is at the top of the file); the page, in plain JavaScript |
 | Orchestrate | `cli.py` | Argument parsing, stage wiring, rendering |
 | Public API | `api.py` | Stable programmatic surface (`detect`, `analyze`, `attack_paths`, `parse_sources`) |
 
@@ -104,7 +106,7 @@ horuseye/
 ├── reports/          # CLI, HTML, Markdown, JSON, CSV, explorer, fix script
 ├── ai/               # optional Claude layer + local redaction (horuseye[ai])
 └── utils/            # config, dependency preflight, help
-tests/                # pytest suite: 281 tests (parsers, detector, graph,
+tests/                # pytest suite: 311 tests (parsers, detector, graph,
                       #   knowledge, noise, reports, diff, AI, schema,
                       #   provenance, determinism, redaction)
 docs/                 # screenshots and reference material
@@ -129,7 +131,7 @@ pip install -e ".[dev]"   # installs pytest
 pytest -q
 ```
 
-281 tests cover the BloodHound and Certipy parsers, the scorer, the full
+311 tests cover the BloodHound and Certipy parsers, the scorer, the full
 detection engine, noise reduction, the knowledge base, the attack-path graph
 (including ADCS, RBCD, SID history, LAPS/gMSA and GPO links) and remediation
 options, domain exposure (checked against brute force on random domains), the
@@ -165,7 +167,7 @@ Python API, and the interactive offline explorer. Shipped in v2.4: domain
 exposure with a live what-if, route and exposure drift gates, and ADCS, RBCD,
 SID history, LAPS/gMSA and GPO-link routes. Shipped in v2.5: effort, Quick Wins and
 the status tracker. Shipped in v2.6: if-cracked accounts, fix scripts and exposure
-history.*
+history. Shipped in v3.0: the dashboard.*
 
 Contributions and issues are welcome at the
 [issue tracker](https://github.com/Omar-tamerr/HorusEye/issues).

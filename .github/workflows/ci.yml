@@ -48,6 +48,7 @@ jobs:
           python horuseye.py --help
           python horuseye.py --check-deps
           horuseye --help
+          horuseye dashboard --help
 
       - name: Smoke test (full analysis of the bundled lab)
         run: |

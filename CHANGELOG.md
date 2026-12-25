@@ -6,6 +6,43 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-25
+
+HorusEye gets a dashboard: `horuseye dashboard`, drop a SharpHound zip, done.
+
+### Added
+- **Dashboard** (`horuseye dashboard [FILE ...]`, `docs/dashboard.md`): a local
+  web page with an interactive graph, object search and details, shortest routes
+  between any two objects, 28 ready-made questions, a search builder with saved
+  searches, findings with status and notes, a live fix plan, a comparison of two
+  collections, exposure over time, and downloads of every report and the fix
+  script. Python standard library only; listens on 127.0.0.1 and needs a key
+  that changes on every start.
+- A sample domain (LUXOR.LAB, invented) with two collections, to try it without data.
+- Objects can be marked as Tier-0. Every number then includes them.
+- **More from SharpHound data alone:** ADCS ESC1, ESC4 and ESC7; members through
+  the primary group (an admin that no member list shows); control of an OU as a
+  route to the accounts and computers in it; RDP, WinRM and DCOM access (shown,
+  not counted as control).
+- Exports with several domains can be analyzed one domain at a time.
+
+### Changed
+- Large domains are much faster: an invented domain with 5,000 users and 123,000
+  relationships went from 38 to about 2 seconds, with the same results.
+- ADCS findings have new ids, because two problems on one template shared one.
+  Statuses set on ADCS findings in v2.6 and earlier have to be set again, and a
+  `--diff` against an older report shows them once as fixed and new.
+
+### Fixed
+- Domain controllers are no longer reported for unconstrained delegation, nor
+  KRBTGT as Kerberoastable or stale: both are how Active Directory works.
+- ADCS findings give the advice for their own ESC number first.
+- "If cracked" could count a different number of accounts depending on which
+  searches ran before it.
+- Built-in groups that SharpHound writes only as a SID are shown by name.
+- Files that start with a byte order mark are read. An OU, policy or template
+  that shares a name with a group is no longer mixed up with it.
+
 ## [2.6.0] - 2026-12-25
 
 What teams ask after the first report: what about weak passwords, can you help
@@ -414,6 +451,7 @@ and restructures the project into a proper installable package.
   hash-cracking engine, password sprayer, wordlist generator, lateral-movement
   mapper, attack timeline, team collaboration, and HTML/JSON reporting.
 
+[3.0.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v3.0.0
 [2.6.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.6.0
 [2.5.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.5.0
 [2.4.0]: https://github.com/Omar-tamerr/HorusEye/releases/tag/v2.4.0
