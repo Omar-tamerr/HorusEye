@@ -12,7 +12,7 @@ CLI tool* HorusEye orchestrates rather than a library it imports.
 
 ```bash
 # Option A: install as a command (recommended, also on Kali and Debian)
-pipx install git+https://github.com/Omar-tamerr/HorusEye
+pipx install horuseye
 
 # Option B: run from a copy of the source
 git clone https://github.com/Omar-tamerr/HorusEye
@@ -21,7 +21,7 @@ python3 -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activat
 pip install -e .
 ```
 
-To update an installation made with option A, run `pipx reinstall horuseye`.
+To update an installation made with option A, run `pipx upgrade horuseye`.
 
 **External toolchain (optional — only for the offense features).** Detection and
 scoring work with no external tools at all. The modules that *execute* against a

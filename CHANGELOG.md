@@ -9,7 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.0.2] - 2026-12-25
 
 ### Changed
-- One-line install with `pipx` in the README, the usage guide and the website.
+- HorusEye is on PyPI: `pipx install horuseye`. The README, the usage guide and
+  the website use it.
 - README links and the demo image are full addresses, so they also work on PyPI.
 - The website's search and link-preview text describes the dashboard.
 
