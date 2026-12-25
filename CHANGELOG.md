@@ -6,19 +6,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
-- A Users & groups page in the dashboard: every account and group with its risks,
-  password date, last sign-in and members. Filter, sort, open one, or save as CSV.
-- The dashboard can be tried on the website, with nothing to install.
-
-### Fixed
-- Routes that pass through another user's account now include the groups every
-  user is in. Clicking such a membership explains it instead of showing an error.
-- Looking at routes no longer changes the number of relationships that are gone
-  or new on the Progress page.
-- The dashboard on Windows could show a connection error instead of the reason
-  when it refused a file.
-
 ## [3.0.2] - 2026-12-25
 
 ### Changed
@@ -28,8 +15,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The website's search and link-preview text describes the dashboard.
 
 ### Added
+- A Users & groups page in the dashboard: every account and group with its risks,
+  password date, last sign-in and members. Filter, sort, open one, or save as CSV.
+- The dashboard can be tried on the website, with nothing to install.
 - A workflow that tests the built package and publishes it to PyPI when a GitHub
   release is published.
+
+### Fixed
+- Routes that pass through another user's account now include the groups every
+  user is in. Clicking such a membership explains it instead of showing an error.
+- Looking at routes no longer changes the number of relationships that are gone
+  or new on the Progress page.
+- The dashboard on Windows could show a connection error instead of the reason
+  when it refused a file.
 
 ## [3.0.1] - 2026-12-25
 
