@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate docs/assets/og-image.png — the 1200x630 link-preview card that
+Generate docs/assets/og-dashboard.png — the 1200x630 link-preview card that
 LinkedIn, X, Slack and Medium show when someone shares the website.
 
 Dev-only dependency: Pillow (``pip install pillow``). Uses Segoe UI on Windows
@@ -13,12 +13,12 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "docs" / "assets" / "og-image.png"
+OUT = ROOT / "docs" / "assets" / "og-dashboard.png"
 W, H = 1200, 630
 
-BG, PANEL, NODE, LINE = (11, 11, 13), (20, 20, 23), (28, 28, 33), (46, 46, 54)
-FG, MUTED, DIM = (242, 242, 245), (165, 165, 175), (110, 110, 120)
-GOLD, RED, RED2, GREEN = (192, 154, 60), (228, 0, 43), (255, 45, 82), (63, 174, 106)
+BG, LINE = (11, 11, 13), (46, 46, 54)
+FG, MUTED = (242, 242, 245), (175, 175, 185)
+GOLD, RED, RED2 = (192, 154, 60), (228, 0, 43), (255, 45, 82)
 
 _DIRS = [Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/dejavu"),
          Path("/usr/share/fonts/dejavu"), Path("/Library/Fonts")]
@@ -35,7 +35,6 @@ def font(names, size):
 BOLD = ["segoeuib.ttf", "DejaVuSans-Bold.ttf"]
 SEMI = ["seguisb.ttf", "DejaVuSans-Bold.ttf"]
 REG = ["segoeui.ttf", "DejaVuSans.ttf"]
-MONO = ["consola.ttf", "DejaVuSansMono.ttf"]
 
 
 def quad(p0, p1, p2, n=48):
@@ -80,70 +79,33 @@ def pill(draw, x, y, text, fnt, fg, border, fill):
     return w
 
 
-def node(draw, x, y, w, h, name, sub, fill, border, f_name, f_sub):
-    draw.rounded_rectangle([x, y, x + w, y + h], radius=14, fill=fill, outline=border, width=3)
-    draw.text((x + 22, y + 7), name, font=f_name, fill=FG)
-    draw.text((x + 22, y + 37), sub, font=f_sub, fill=MUTED)
-
-
 def main():
     img = Image.new("RGBA", (W, H), BG + (255,))
     glow(img, [-120, -200, 620, 420], RED, 70, 110)
-    glow(img, [820, 360, 1400, 860], GOLD, 38, 120)
     d = ImageDraw.Draw(img)
+    eye(d, 64, 48, 1.05, GOLD, 4)
+    f_brand = font(BOLD, 38)
+    d.text((146, 44), "Horus", font=f_brand, fill=FG)
+    d.text((146 + d.textlength("Horus", font=f_brand), 44), "Eye", font=f_brand, fill=RED2)
+    f_title = font(BOLD, 53)
+    for i, (text, col) in enumerate([("See who can", FG), ("take over", FG), ("your domain.", FG), ("Then stop it.", RED2)]):
+        d.text((62, 134 + i * 64), text, font=f_title, fill=col)
+    f_desc = font(REG, 25)
+    for i, text in enumerate(["Drop a SharpHound zip on a", "dashboard on your computer.", "No database. No Docker."]):
+        d.text((64, 414 + i * 35), text, font=f_desc, fill=MUTED)
+    pill(d, 64, 544, "Free and open source", font(SEMI, 20), GOLD, (90, 72, 32), (30, 25, 15))
 
-    # ── Left: brand ──
-    glow(img, [70, 70, 230, 200], RED, 90, 40)
-    d = ImageDraw.Draw(img)
-    eye(d, 82, 92, 2.15, GOLD, 8)
-    f_title = font(BOLD, 112)
-    d.text((74, 180), "Horus", font=f_title, fill=FG)
-    d.text((74 + d.textlength("Horus", font=f_title), 180), "Eye", font=f_title, fill=RED2)
-    d.text((80, 322), "See the path. Know the fix.", font=font(SEMI, 46), fill=GOLD)
-    f_desc = font(REG, 29)
-    d.text((80, 400), "Active Directory attack-path analysis:", font=f_desc, fill=MUTED)
-    d.text((80, 440), "evidence, fixes, and a portable offline report.", font=f_desc, fill=MUTED)
-    url_w = pill(d, 80, 532, "omar-tamerr.github.io/HorusEye", font(MONO, 22), FG, LINE, (22, 22, 26))
-    pill(d, 80 + url_w + 14, 532, "Open source · MIT", font(SEMI, 20), GOLD, (90, 72, 32), (30, 25, 15))
-
-    # ── Right: mini attack-path card ──
-    x0, y0, x1, y1 = 712, 58, 1142, 572
-    d.rounded_rectangle([x0, y0, x1, y1], radius=22, fill=PANEL, outline=LINE, width=2)
-    for i, c in enumerate([(255, 95, 86), (255, 189, 46), (39, 201, 63)]):
-        d.ellipse([x0 + 22 + i * 22, y0 + 20, x0 + 34 + i * 22, y0 + 32], fill=c)
-    d.text((x0 + 100, y0 + 15), "attack path to Domain Admin", font=font(MONO, 18), fill=DIM)
-
-    nx, nw, nh = 770, 300, 66
-    ys = [112, 228, 344, 460]
-    f_name, f_sub = font(SEMI, 26), font(REG, 18)
-    nodes = [("JDOE", "foothold", (16, 37, 26), GREEN),
-             ("HELPDESK", "group", NODE, (58, 58, 66)),
-             ("WEB01", "computer", NODE, (58, 58, 66)),
-             ("ADMINISTRATOR", "Tier-0 target", (42, 15, 20), RED)]
-    labels = [("✂ Member of", RED2, RED, (34, 10, 14)),
-              ("Admin to", GOLD, (110, 88, 40), (28, 24, 15)),
-              ("Has session", GOLD, (110, 88, 40), (28, 24, 15))]
-    glow(img, [nx - 20, ys[3] - 20, nx + nw + 20, ys[3] + nh + 20], RED, 80, 22)
-    d = ImageDraw.Draw(img)
-    f_lab = font(SEMI, 18)
-    sym = font(["seguisym.ttf", "DejaVuSans.ttf"], 18)
-    ax = nx + 46
-    for i in range(3):
-        top, bot = ys[i] + nh + 4, ys[i + 1] - 6
-        col = RED if i == 0 else GOLD
-        d.line([(ax, top), (ax, bot - 12)], fill=col, width=4)
-        d.polygon([(ax - 9, bot - 14), (ax + 9, bot - 14), (ax, bot)], fill=col)
-        text, fg, border, fill = labels[i]
-        lx, ly = ax + 24, (top + bot) / 2 - 17
-        if text.startswith("✂"):
-            tw = d.textlength("✂", font=sym) + d.textlength(" Member of", font=f_lab)
-            d.rounded_rectangle([lx, ly, lx + tw + 28, ly + 34], radius=17, fill=fill, outline=border, width=2)
-            d.text((lx + 14, ly + 6), "✂", font=sym, fill=fg)
-            d.text((lx + 14 + d.textlength("✂", font=sym), ly + 5), " Member of", font=f_lab, fill=fg)
-        else:
-            pill(d, lx, ly, text, f_lab, fg, border, fill)
-    for (name, sub, fill, border), y in zip(nodes, ys):
-        node(d, nx, y, nw, nh, name, sub, fill, border, f_name, f_sub)
+    # The Overview page, cut to the part that is readable at preview size.
+    shot = Image.open(ROOT / "docs" / "assets" / "dashboard-overview.png").convert("RGB")
+    shot = shot.crop((262, 90, 1150, 924))
+    w = 700
+    shot = shot.resize((w, round(shot.height * w / shot.width)), Image.LANCZOS)
+    x, y = 470, 58
+    mask = Image.new("L", shot.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, shot.width - 1, shot.height - 1], radius=16, fill=255)
+    glow(img, [x + 60, y + 80, W, H], RED, 60, 60)
+    img.paste(shot, (x, y), mask)
+    ImageDraw.Draw(img).rounded_rectangle([x, y, x + shot.width - 1, y + shot.height - 1], radius=16, outline=LINE, width=2)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(OUT, "PNG", optimize=True)

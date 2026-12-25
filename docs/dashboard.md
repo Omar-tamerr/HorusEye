@@ -88,7 +88,7 @@ part. This is where they differ, as of December 2026:
 - From SharpHound data, HorusEye finds ADCS ESC1, ESC4 and ESC7. Add Certipy's
   JSON in the same drop for the others.
 - An invented domain with 20,000 users, 10,000 computers and 490,000
-  relationships took about 16 seconds to analyze on a laptop, and 5,000 users
-  took about 2. Very large domains need more time and memory.
+  relationships took 16 to 27 seconds to analyze on a 16-thread PC, and 550 MB of
+  memory. 5,000 users took about 3 seconds and 160 MB. Very large domains need more time and memory.
 - The routes shown are those in the collected data. The
   [analysis guide](analysis.md#domain-exposure) lists what is not modeled.

@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HorusEye — See the path. Know the fix.</title>
-<meta name="description" content="HorusEye turns BloodHound, Certipy and NetExec output into ranked, evidence-backed Active Directory attack paths — with the command for red teams and the fix for blue teams, in one portable offline report.">
+<title>HorusEye: see who can take over your domain, and the fewest changes that stop it</title>
+<meta name="description" content="Free, open-source Active Directory attack-path dashboard. Drop a SharpHound zip, explore every route to Domain Admin, and try the fixes before you make them. No database, no Docker, nothing leaves your computer.">
 <link rel="canonical" href="https://omar-tamerr.github.io/HorusEye/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="HorusEye">
 <meta property="og:url" content="https://omar-tamerr.github.io/HorusEye/">
-<meta property="og:title" content="HorusEye — See the path. Know the fix.">
-<meta property="og:description" content="Open-source Active Directory attack-path analysis: ranked routes to Domain Admin, the evidence behind every finding, and the single fix that breaks the path — in one portable offline report.">
-<meta property="og:image" content="https://omar-tamerr.github.io/HorusEye/assets/og-image.png">
+<meta property="og:title" content="HorusEye: see who can take over your domain, and the fewest changes that stop it">
+<meta property="og:description" content="Free, open-source Active Directory attack-path dashboard. Drop a SharpHound zip, explore every route to Domain Admin, and try the fixes before you make them. No database, no Docker, nothing leaves your computer.">
+<meta property="og:image" content="https://omar-tamerr.github.io/HorusEye/assets/og-dashboard.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="HorusEye — See the path. Know the fix. An attack path from JDOE to Administrator with the choke point marked.">
+<meta property="og:image:alt" content="The HorusEye dashboard: 64 of 457 users can take over the domain, and 5 changes bring it to 0.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="HorusEye — See the path. Know the fix.">
-<meta name="twitter:description" content="Open-source AD attack-path analysis: ranked routes, evidence, and the single fix that breaks the path.">
-<meta name="twitter:image" content="https://omar-tamerr.github.io/HorusEye/assets/og-image.png">
+<meta name="twitter:title" content="HorusEye: see who can take over your domain, and the fewest changes that stop it">
+<meta name="twitter:description" content="Free, open-source Active Directory attack-path dashboard. Drop a SharpHound zip, explore every route to Domain Admin, and try the fixes before you make them. No database, no Docker, nothing leaves your computer.">
+<meta name="twitter:image" content="https://omar-tamerr.github.io/HorusEye/assets/og-dashboard.png">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=3">
 </head>
 <body id="top">
 
@@ -32,9 +32,10 @@
     </a>
     <button class="navtoggle" aria-label="menu" onclick="document.querySelector('.links').classList.toggle('open')">☰</button>
     <div class="links">
+      <a href="#dashboard">Dashboard</a>
+      <a href="#compare">Compare</a>
       <a href="#features">Features</a>
-      <a href="#how">How it fits</a>
-      <a href="#demo">Live demo</a>
+      <a href="#demo">Report demo</a>
       <a href="#install">Install</a>
       <a class="gh" href="https://github.com/Omar-tamerr/HorusEye" target="_blank" rel="noopener">GitHub ★</a>
     </div>
@@ -43,15 +44,11 @@
 
 <header class="hero">
   <div class="wrap">
-    <div class="eyebadge">
-      <svg class="eye-ic" viewBox="0 0 64 42" aria-hidden="true"><path d="M2 9 Q32 -7 62 9"/><path d="M5 20 Q32 1 59 20 Q32 36 5 20 Z"/><circle class="pupil" cx="32" cy="19" r="7"/><path d="M29 29 L26.5 40"/><path d="M39 28 Q45 39 53 34 Q57 31 53 28"/></svg>
-    </div>
-    <h1>Horus<span class="r">Eye</span></h1>
-    <p class="tag">See the path. Know the fix.</p>
-    <p class="sub">Drop a SharpHound zip on a local dashboard. See <b>how many of your users can take over the domain</b>, explore every route, and try the <b>fewest fixes that take it to zero</b> before you touch anything. No database, no Docker, no query language, and nothing leaves your computer.</p>
+    <h1>See who can take over your domain.<br><span class="r">Then stop it.</span></h1>
+    <p class="sub">HorusEye is a free Active Directory dashboard that runs on your computer. Drop in a SharpHound zip, follow every route to Domain Admin, and find the <b>fewest changes that cut every user off</b>.</p>
+    <div class="cmd herocmd"><span class="p">$</span><code id="c0">horuseye dashboard</code><button onclick="cp('c0',this)">copy</button></div>
     <div class="cta">
-      <a class="btn primary" href="exposure-demo.html">▶ Try the live demo</a>
-      <a class="btn ghost" href="#install">Get started</a>
+      <a class="btn primary" href="#install">Install it</a>
       <a class="btn ghost" href="https://github.com/Omar-tamerr/HorusEye" target="_blank" rel="noopener">View on GitHub</a>
     </div>
     <div class="badges">
@@ -62,157 +59,96 @@
       <img alt="platform Linux and Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-purple?style=flat-square">
     </div>
 
-    <div class="showcase">
-      <div class="term">
-        <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="ttl">horuseye — shortest path to Domain Admin</span></div>
-<pre><span class="c-dim">$</span> <span class="c-cmd">horuseye --bloodhound ./bh/ --domain corp.local \
-      --graph --owned 'jdoe@corp.local' --explorer report.html</span>
-
-  <span class="c-gold">» 8 findings — 2 CRITICAL, 5 HIGH</span>
-
-  <span class="c-cmd">Path 1</span>  <span class="c-dim">(3 hops: JDOE → CORP.LOCAL)</span>
-    JDOE@CORP.LOCAL
-      │ <span class="c-dim">MemberOf</span>            ▸ HELPDESK@CORP.LOCAL
-      │ <span class="c-dim">ForceChangePassword</span> ▸ HELPDESK-SVC@CORP.LOCAL
-      │ <span class="c-dim">DCSync</span>              ▸ CORP.LOCAL
-
-  <span class="c-crit">» Remediation impact (break the path):</span>
-    <span class="c-ok">✂</span> remove MemberOf JDOE ▸ HELPDESK  <span class="c-dim">(no alternative remains)</span>
-
-  <span class="c-ok">🧭 Explorer → report.html</span></pre>
+    <div class="dash" id="dashboard">
+      <div class="tabs" role="tablist" aria-label="Dashboard pages">
+        <button type="button" role="tab" id="t-overview" aria-controls="shot" aria-selected="true" data-src="assets/dashboard-overview.png" data-q="How exposed is the domain?" data-alt="The Overview page: 64 of 457 users can take over LUXOR.LAB, down from 457 in September, with the easiest serious fixes listed first.">Overview</button>
+        <button type="button" role="tab" id="t-explore" aria-controls="shot" aria-selected="false" tabindex="-1" data-src="assets/dashboard-explore.png" data-q="How does an attacker get there, step by step?" data-alt="The Explore page: a three-step route from a help desk member to the domain. The password-reset step is selected, with how to fix it and that this change alone takes exposed users from 64 to 51.">Explore</button>
+        <button type="button" role="tab" id="t-fix" aria-controls="shot" aria-selected="false" tabindex="-1" data-src="assets/dashboard-fix.png" data-q="What happens if we change this?" data-alt="The Fix plan page: two of five changes are tried and 46 of 457 users are left. Each change shows its effort and who loses which right.">Fix plan</button>
+        <button type="button" role="tab" id="t-progress" aria-controls="shot" aria-selected="false" tabindex="-1" data-src="assets/dashboard-progress.png" data-q="Did it work, and did anything come back?" data-alt="The Progress page: exposed users fell from 457 to 64 between two collections, with one new finding, one gone and fifteen still there.">Progress</button>
       </div>
-
-      <div class="gfx">
-        <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="ttl">attack path</span></div>
-        <div class="body">
-          <svg viewBox="0 0 320 306" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Attack path from JDOE to Administrator, with the first step marked as the choke point">
-            <defs>
-              <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E4002B"/></marker>
-              <marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#C09A3C"/></marker>
-            </defs>
-            <line x1="120" y1="58" x2="120" y2="96" stroke="#E4002B" stroke-width="2.2" marker-end="url(#ar)"/>
-            <line x1="120" y1="136" x2="120" y2="174" stroke="#C09A3C" stroke-width="2.2" marker-end="url(#ag)"/>
-            <line x1="120" y1="214" x2="120" y2="262" stroke="#C09A3C" stroke-width="2.2" marker-end="url(#ag)"/>
-            <g font-size="11" font-weight="600" font-family="-apple-system,Segoe UI,Roboto,sans-serif">
-              <rect x="136" y="66" width="92" height="22" rx="11" fill="#1d0b0f" stroke="#E4002B"/><text x="182" y="81" text-anchor="middle" fill="#ff8a9c">✂ Member of</text>
-              <rect x="136" y="144" width="74" height="22" rx="11" fill="#121215" stroke="#7a6430"/><text x="173" y="159" text-anchor="middle" fill="#dcdce0">Admin to</text>
-              <rect x="136" y="227" width="90" height="22" rx="11" fill="#121215" stroke="#7a6430"/><text x="181" y="242" text-anchor="middle" fill="#dcdce0">Has session</text>
-            </g>
-            <g font-family="-apple-system,Segoe UI,Roboto,sans-serif">
-              <text x="40" y="14" font-size="9.5" font-weight="800" letter-spacing="1.4" fill="#3fae6a">FOOTHOLD</text>
-              <rect x="38" y="20" width="164" height="38" rx="9" fill="#10251a" stroke="#3fae6a" stroke-width="1.5"/><text x="52" y="44" font-size="13" font-weight="700" fill="#fff">JDOE</text>
-              <rect x="38" y="98" width="164" height="38" rx="9" fill="#1b1b20" stroke="#34343c" stroke-width="1.5"/><text x="52" y="122" font-size="13" font-weight="700" fill="#fff">HELPDESK</text>
-              <rect x="38" y="176" width="164" height="38" rx="9" fill="#1b1b20" stroke="#34343c" stroke-width="1.5"/><text x="52" y="200" font-size="13" font-weight="700" fill="#fff">WEB01</text>
-              <text x="40" y="259" font-size="9.5" font-weight="800" letter-spacing="1.4" fill="#ff2d52">TARGET</text>
-              <rect x="38" y="264" width="164" height="38" rx="9" fill="#2a0f14" stroke="#E4002B" stroke-width="1.5"/><text x="52" y="288" font-size="13" font-weight="700" fill="#fff">ADMINISTRATOR</text>
-            </g>
-          </svg>
-        </div>
+      <p class="q" id="q" aria-live="polite">How exposed is the domain?</p>
+      <div class="screen" id="shot" role="tabpanel" aria-labelledby="t-overview" tabindex="0">
+        <img id="shotimg" src="assets/dashboard-overview.png" width="1800" height="1125" alt="The Overview page: 64 of 457 users can take over LUXOR.LAB, down from 457 in September, with the easiest serious fixes listed first.">
       </div>
+      <p class="note">The real dashboard, on the sample domain that comes with it. Every name is invented.</p>
     </div>
   </div>
 </header>
 
-<!-- dashboard -->
-<section id="dashboard">
+<section class="nums" aria-label="What it takes to run">
   <div class="wrap">
-    <div class="kicker">New in 3.0</div>
-    <h2>One command opens the dashboard</h2>
-    <p class="lead">Run <code>horuseye dashboard</code>, drop in the zip SharpHound wrote, and ask questions in plain words. Find the route between any two objects, click a step to see why it works and how to fix it, then watch the number fall as you try the changes.</p>
-    <p><img src="assets/dashboard-explore.png" width="1800" height="1125" loading="lazy" style="width:100%;height:auto;border:1px solid #2a2d34;border-radius:12px" alt="The Explore page: a three-step route from a help desk member to the domain, with the password-reset step selected. The panel says how to fix it and that the change alone takes exposed users from 64 to 51."></p>
-    <p class="note">The sample domain that comes with HorusEye. Every name in it is invented. <a href="https://github.com/Omar-tamerr/HorusEye/blob/main/docs/dashboard.md">Read the dashboard guide</a>.</p>
+    <div class="stat"><b>1 command</b><span>to open it. No database, no Docker, no account.</span></div>
+    <div class="stat"><b>About 3 s</b><span>to analyze 5,000 users and 123,000 relationships.</span></div>
+    <div class="stat"><b>160 MB</b><span>of memory at the peak of that analysis.</span></div>
+    <div class="stat"><b>0 uploads</b><span>Your data stays on your computer.</span></div>
   </div>
+  <p class="note wrap">Measured with HorusEye 3.0.1 on an invented domain, on a 16-thread Intel PC. 20,000 users and 490,000 relationships took 16 to 27 seconds and 550 MB.</p>
 </section>
 
-<!-- positioning -->
-<section class="gap" id="why">
+<section id="compare" class="gap">
   <div class="wrap">
-    <div class="kicker">Where it fits</div>
-    <h2>BloodHound maps the graph.<br>HorusEye tells you what to do about it.</h2>
-    <p class="lead">HorusEye doesn't replace your collectors — it consumes their output and turns a graph of relationships into a ranked, defensible plan of action for <b>both</b> sides of the engagement.</p>
-    <div class="flow">
-      <span class="chip">SharpHound / BloodHound</span>
-      <span class="chip">Certipy</span>
-      <span class="chip">NetExec</span>
-      <span class="arrow">→</span>
-      <span class="chip hot">Horus<b>Eye</b></span>
-      <span class="arrow">→</span>
-      <span class="chip">Ranked paths + evidence + fixes</span>
-    </div>
-  </div>
-</section>
-
-<!-- features -->
-<section id="features">
-  <div class="wrap">
-    <div class="kicker">What it does</div>
-    <h2>One analysis, two audiences</h2>
-    <p class="lead">Thirteen attack-path detections, scored by real exploitability — each with the evidence behind it, the command to validate it, and the fix and detection to close it.</p>
-    <div class="grid">
-      <div class="card"><div class="ic">🗺️</div><h3>Shortest path to DA</h3><p>A deterministic graph from any foothold to Domain Admin across membership, ACLs, local-admin, sessions, DCSync and delegation — with the command for each step.</p></div>
-      <div class="card"><div class="ic">✂️</div><h3>Remediation options</h3><p>Names the choke point, then compares ways to break every route in the imported graph — fewest changes, keep group memberships, or fix nearest the targets — and shows who loses what access with each. Mark access people need with <code>--keep</code> and it is never proposed.</p></div>
-      <div class="card"><div class="ic">🔓</div><h3>If cracked</h3><p>Exposure can hit 0% and still be one weak password away. See which roastable accounts lead to Domain Admin, how old their passwords are, and which stay open after every fix.</p></div>
-      <div class="card"><div class="ic">🔧</div><h3>Fix scripts you can review</h3><p>The recommended changes as PowerShell: dry run by default, a backup before each change, a check after it, and a rollback. HorusEye never runs it.</p></div>
-      <div class="card"><div class="ic">📉</div><h3>Exposure over time</h3><p>Keep the numbers of every collection and show the trend: is the domain getting better, or did a change reopen it?</p></div>
-      <div class="card"><div class="ic">🔎</div><h3>Evidence &amp; confidence</h3><p>Every finding carries the exact ACEs/objects behind it, a confidence level, and the source file — so it's reproducible, not a black box.</p></div>
-      <div class="card"><div class="ic">🛡️</div><h3>Built for defenders too</h3><p>MITRE ATT&amp;CK mapping, concrete remediation steps, and detection guidance (event IDs) on every finding. One report, red and blue.</p></div>
-      <div class="card"><div class="ic">🧭</div><h3>Offline explorer</h3><p>A single self-contained HTML file — dashboard, interactive attack graph, step-by-step walkthrough and filterable findings. No server; nothing leaves the file.</p></div>
-      <div class="card"><div class="ic">⚙️</div><h3>CI-ready &amp; private</h3><p><code>--diff</code> retests, <code>--fail-on</code> exit codes, byte-deterministic output, and <code>--ai-redact</code> to keep client names off any API. A stable Python API, too.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- compare -->
-<section id="how" class="gap">
-  <div class="wrap">
-    <div class="kicker">How it compares</div>
-    <h2>Complementary, not a clone</h2>
-    <p class="lead">BloodHound is the standard for collecting and exploring Active Directory attack graphs. HorusEye works on the same data and focuses on what comes next: what to fix first, what each fix changes, and whether it worked.</p>
-    <div class="compare">
+    <h2>The same SharpHound zip, with the fix included</h2>
+    <p class="lead">BloodHound is the standard for mapping Active Directory. HorusEye reads the same data, needs far less to run, and answers the next question for free: what do we change first?</p>
+    <div class="compare" tabindex="0" role="region" aria-label="Comparison table">
       <table class="cmp">
-        <tr><th>&nbsp;</th><th>BloodHound Community Edition</th><th class="he">HorusEye</th></tr>
-        <tr><td>Primary job</td><td>Collect and explore the AD / Entra ID relationship graph</td><td class="he">Triage, score and explain attack paths from collected data</td></tr>
-        <tr><td>Interface</td><td>Web app with a REST API (API-first)</td><td class="he">Local dashboard, CLI, a portable offline HTML report, and a Python API</td></tr>
-        <tr><td>Deployment</td><td>Docker Compose: application, PostgreSQL and Neo4j</td><td class="he">One <code>pip install</code>, one runtime dependency (<code>rich</code>), no database</td></tr>
-        <tr><td>Queries</td><td>Cypher, with ready-made and saved queries</td><td class="he">28 plain questions and a search builder; no query language, so less flexible</td></tr>
-        <tr><td>Entra ID, Azure, OpenGraph</td><td>Yes</td><td class="he">No, on-premises Active Directory only</td></tr>
-        <tr><td>Guidance</td><td>Edge documentation with abuse info, OPSEC notes and references</td><td class="he">Per finding: evidence, confidence, command, fix, detection, ATT&amp;CK</td></tr>
-        <tr><td>Remediation</td><td>Attack path management and remediation guidance in BloodHound Enterprise (commercial)</td><td class="he">Built-in choke-point analysis plus fix options that each break every route, showing who loses what access; required access can be kept</td></tr>
-        <tr><td>Retest &amp; CI</td><td>Scriptable through the REST API</td><td class="he"><code>--diff</code> retests and <code>--fail-on</code> exit codes, built in</td></tr>
-        <tr><td>License</td><td>Apache-2.0</td><td class="he">MIT</td></tr>
+        <tr><th>&nbsp;</th><th class="he">HorusEye</th><th>BloodHound Community Edition</th></tr>
+        <tr><td>To start</td><td class="he"><code>pip install</code>, then one command</td><td><a href="https://bloodhound.specterops.io/get-started/quickstart/community-edition-quickstart">Docker Compose, through its CLI</a>: database, application and UI containers</td></tr>
+        <tr><td>Memory</td><td class="he">160 MB for 5,000 users, 550 MB for 20,000 (peak, measured)</td><td><a href="https://bloodhound.specterops.io/get-started/quickstart/community-edition-quickstart">8 GB minimum</a>, 96 GB for more than 50,000 users (stated by SpecterOps)</td></tr>
+        <tr><td>First sign-in</td><td class="he">None. A private link opens the page</td><td><a href="https://bloodhound.specterops.io/get-started/quickstart/community-edition-quickstart">Admin login</a> with a generated password you change</td></tr>
+        <tr><td>Drop a SharpHound zip in the browser</td><td class="he"><b class="y">Yes</b></td><td><b class="y">Yes</b></td></tr>
+        <tr><td>Graph, search, routes between two objects</td><td class="he"><b class="y">Yes</b></td><td><b class="y">Yes</b></td></tr>
+        <tr><td>Your own questions</td><td class="he">28 ready-made questions and a search builder</td><td>Ready-made queries and Cypher, which can express much more</td></tr>
+        <tr><td>What to fix first</td><td class="he">The fewest changes that cut every user off, with the effort and who loses access</td><td><a href="https://specterops.io/bloodhound-community-edition/">Community knowledge</a>. Prioritized guidance is in Enterprise</td></tr>
+        <tr><td>Exposure over time</td><td class="he"><b class="y">Yes</b></td><td><a href="https://bloodhound.specterops.io/get-started/introduction">In Enterprise</a></td></tr>
+        <tr><td>Entra ID and Azure</td><td class="he"><b class="n">No</b></td><td><b class="y">Yes</b></td></tr>
+        <tr><td>GitHub, Okta and Jamf</td><td class="he"><b class="n">No</b></td><td><a href="https://bloodhound.specterops.io/get-started/quickstart/community-edition-quickstart">Yes, through OpenGraph</a></td></tr>
+        <tr><td>Several users and roles</td><td class="he"><b class="n">No</b></td><td><b class="y">Yes</b></td></tr>
+        <tr><td>License</td><td class="he">MIT</td><td>Apache-2.0</td></tr>
       </table>
     </div>
-    <p class="note">HorusEye is an independent open-source project, not affiliated with SpecterOps. BloodHound details are from SpecterOps' public documentation (December 2026). HorusEye ingests BloodHound/SharpHound data — use both.</p>
+    <p class="pick"><b>Pick BloodHound</b> if you need Entra ID, Cypher or a shared server. <b>Pick HorusEye</b> if you want to go from a zip to a fix list in minutes. They read the same file, so you can use both.</p>
+    <p class="note">BloodHound details are from SpecterOps' public pages, December 2026. The two were not benchmarked side by side: our memory figures are measured, theirs are stated requirements. HorusEye is independent and not affiliated with SpecterOps.</p>
   </div>
 </section>
 
-<!-- demo -->
-<section id="demo" class="demo">
+<section id="features">
   <div class="wrap">
-    <div class="kicker">See it live</div>
-    <h2>The explorer, running in your browser</h2>
-    <p class="lead">A real HorusEye report on a synthetic 1,246-user domain where every user can reach Domain Admin. Press ✂ Apply on the four fixes and watch exposure fall to zero, then open Attack Paths to see the routes. No install required.</p>
-    <div class="frame"><iframe src="exposure-demo.html" title="HorusEye Explorer live demo: domain exposure" loading="lazy"></iframe></div>
-    <p style="margin-top:14px"><a class="btn ghost" href="exposure-demo.html">Open the demo full-screen ↗</a>
-      <a class="btn ghost" href="demo.html">The small attack-path demo (ACME.LAB) ↗</a></p>
+    <h2>From "we have a problem" to "it's fixed"</h2>
+    <p class="lead">For the people who test the domain and the people who have to repair it.</p>
+    <div class="grid">
+      <div class="card"><h3>Ask in plain words</h3><p>"Who is one step from Tier-0?" "Which passwords are more than two years old?" 28 questions are ready, and you can build your own without a query language.</p></div>
+      <div class="card"><h3>Understand every step</h3><p>Click a line in the graph to see why it works, how to fix it, and a documented command to validate it in an authorized test.</p></div>
+      <div class="card"><h3>Try fixes safely</h3><p>Switch changes on and off and watch the number of exposed users move. Mark access people need, and the plan works around it.</p></div>
+      <div class="card"><h3>Know what a weak password costs</h3><p>See which roastable accounts lead to Domain Admin, how old their passwords are, and which stay open after every fix.</p></div>
+      <div class="card"><h3>Hand over the work</h3><p>Download an HTML report, a spreadsheet, or a PowerShell fix script that starts as a dry run and backs up before each change. HorusEye never runs it.</p></div>
+      <div class="card"><h3>Prove it got better</h3><p>Compare two collections: what is gone, what is new, and what came back. For automation, the command line has <code>--diff</code> and <code>--fail-on</code>.</p></div>
+    </div>
   </div>
 </section>
 
-<!-- install -->
+<section id="demo" class="demo gap">
+  <div class="wrap">
+    <h2>The report you can send to others</h2>
+    <p class="lead">One HTML file that opens in any browser, with nothing to install. This one is live: apply the four fixes and watch exposure fall from 100% to zero.</p>
+    <div class="frame"><iframe src="exposure-demo.html" title="Live HorusEye report on an invented domain" loading="lazy"></iframe></div>
+    <p style="margin-top:14px"><a class="btn ghost" href="exposure-demo.html">Open the report full-screen</a></p>
+  </div>
+</section>
+
 <section id="install" class="install">
   <div class="wrap">
-    <div class="kicker">Get started</div>
-    <h2>Install in one line</h2>
-    <p class="lead">Python 3.8+ on Linux or Windows. The only runtime dependency is <code>rich</code>.</p>
+    <h2>Running in a minute</h2>
+    <p class="lead">You need Python 3.8 or later, on Linux or Windows. No data at hand? The dashboard has a sample domain inside.</p>
     <div class="box">
       <div class="cmd"><span class="p">$</span><code id="c1">pip install git+https://github.com/Omar-tamerr/HorusEye</code><button onclick="cp('c1',this)">copy</button></div>
       <div class="cmd"><span class="p">$</span><code id="c2">horuseye dashboard</code><button onclick="cp('c2',this)">copy</button></div>
     </div>
     <div class="steps">
-      <div class="step"><b>1 · Collect</b><p>Run SharpHound (<code>-c All</code>), Certipy or NetExec as you already do.</p></div>
-      <div class="step"><b>2 · Analyse</b><p>Drop the zip on the dashboard, or point the command line at the folder.</p></div>
-      <div class="step"><b>3 · Report</b><p>Download the report or the fix script, or gate CI with <code>--fail-on</code>.</p></div>
+      <div class="step"><b>1. Collect</b><p>Run SharpHound with <code>-c All</code>, as you already do.</p></div>
+      <div class="step"><b>2. Drop the zip</b><p>On the page that opens. Add Certipy's JSON for more certificate checks.</p></div>
+      <div class="step"><b>3. Fix</b><p>Start with the change that cuts off the most users.</p></div>
     </div>
+    <p class="note"><a href="https://github.com/Omar-tamerr/HorusEye/blob/main/docs/dashboard.md">Dashboard guide</a> · <a href="https://github.com/Omar-tamerr/HorusEye/blob/main/docs/usage.md">Command line</a> · Only analyze domains you are authorized to test.</p>
   </div>
 </section>
 
@@ -239,6 +175,20 @@ function cp(id,btn){
 Array.prototype.forEach.call(document.querySelectorAll('.links a'),function(a){
   a.addEventListener('click',function(){document.querySelector('.links').classList.remove('open');});
 });
+// dashboard tabs: click, or arrow keys
+(function(){
+  var tabs=Array.prototype.slice.call(document.querySelectorAll('.tabs [role=tab]')),img=document.getElementById('shotimg');
+  function show(t,focus){
+    tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;});
+    img.src=t.dataset.src;img.alt=t.dataset.alt;document.getElementById('q').textContent=t.dataset.q;
+    var s=document.getElementById('shot');s.setAttribute('aria-labelledby',t.id);s.scrollLeft=0;if(focus)t.focus();
+  }
+  tabs.forEach(function(t,i){
+    t.addEventListener('click',function(){show(t);});
+    t.addEventListener('keydown',function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();show(tabs[(i+d+tabs.length)%tabs.length],true);}});
+  });
+  window.addEventListener('load',function(){tabs.forEach(function(t){new Image().src=t.dataset.src;});});
+})();
 </script>
 </body>
 </html>

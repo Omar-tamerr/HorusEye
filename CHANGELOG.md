@@ -41,7 +41,7 @@ HorusEye gets a dashboard: `horuseye dashboard`, drop a SharpHound zip, done.
 
 ### Changed
 - Large domains are much faster: an invented domain with 5,000 users and 123,000
-  relationships went from 38 to about 2 seconds, with the same results.
+  relationships went from 38 to about 3 seconds, with the same results.
 - ADCS findings have new ids, because two problems on one template shared one.
   Statuses set on ADCS findings in v2.6 and earlier have to be set again, and a
   `--diff` against an older report shows them once as fixed and new.
