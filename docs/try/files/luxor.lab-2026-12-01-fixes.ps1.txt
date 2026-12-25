@@ -1,4 +1,4 @@
-﻿# HorusEye v3.0.1 fix script for LUXOR.LAB, generated 2026-12-01
+﻿# HorusEye v3.0.2 fix script for LUXOR.LAB, generated 2026-12-01
 #
 # READ THIS FIRST
 #  * Read the whole script, and test it in a lab, before using it in production.

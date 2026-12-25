@@ -8,16 +8,16 @@ Drop a SharpHound zip on a local dashboard. See who can take over the domain,
 explore every route, and try the fixes before you make them.
 
 [![CI](https://github.com/Omar-tamerr/HorusEye/actions/workflows/ci.yml/badge.svg)](https://github.com/Omar-tamerr/HorusEye/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-3.0.1-red)
+![Version](https://img.shields.io/badge/version-3.0.2-red)
 ![Python](https://img.shields.io/badge/python-3.8%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 [**Try it in your browser**](https://omar-tamerr.github.io/HorusEye/try/) ·
 [Website](https://omar-tamerr.github.io/HorusEye/) ·
 [Documentation](#documentation) ·
-[Changelog](CHANGELOG.md)
+[Changelog](https://github.com/Omar-tamerr/HorusEye/blob/main/CHANGELOG.md)
 
-<a href="https://omar-tamerr.github.io/HorusEye/try/"><img src="docs/assets/demo.gif" alt="The HorusEye dashboard on an invented domain: a SharpHound zip is dropped on the page, 64 of 457 users can take over the domain, a three-step route is explained, and five fixes take the count to 0" width="460"></a>
+<a href="https://omar-tamerr.github.io/HorusEye/try/"><img src="https://raw.githubusercontent.com/Omar-tamerr/HorusEye/main/docs/assets/demo.gif" alt="The HorusEye dashboard on an invented domain: a SharpHound zip is dropped on the page, 64 of 457 users can take over the domain, a three-step route is explained, and five fixes take the count to 0" width="460"></a>
 
 <sub>Click to try it live, on an invented domain. Nothing to install.</sub>
 
@@ -41,11 +41,12 @@ or query language.
 ## Quick start
 
 ```bash
-git clone https://github.com/Omar-tamerr/HorusEye && cd HorusEye
-pip install -e .
+pipx install git+https://github.com/Omar-tamerr/HorusEye
 ```
 
-Open the dashboard, then drop in a SharpHound zip or try the sample domain:
+No [pipx](https://pipx.pypa.io/)? `pip install` with the same address works in a
+virtual environment. Then open the dashboard, and drop in a SharpHound zip or
+try the sample domain:
 
 ```bash
 horuseye dashboard
@@ -62,7 +63,7 @@ Python 3.8 or later, on Linux or Windows. The only dependency is `rich`.
 
 ## Features
 
-**[Dashboard](docs/dashboard.md)**
+**[Dashboard](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/dashboard.md)**
 - An interactive graph: search, object details, routes between any two objects, owned and Tier-0 marks
 - Every user and group in one list, with filters for risky accounts and CSV export
 - 28 ready-made questions and a search builder, so nobody has to write queries
@@ -76,7 +77,7 @@ Python 3.8 or later, on Linux or Windows. The only dependency is `rich`.
 **Remediation**
 - The smallest set of changes that breaks every route, planned around access people need (`--keep`)
 - An effort rating, with its reason, on every finding and fix
-- A PowerShell [fix script](docs/fix-script.md) to review: dry run by default, with backup and rollback
+- A PowerShell [fix script](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/fix-script.md) to review: dry run by default, with backup and rollback
 
 **Reporting**
 - An interactive explorer in a single HTML file, with a live what-if
@@ -90,13 +91,13 @@ add an API key, and `--ai-redact` masks names before anything is sent.
 
 | Guide | Covers |
 |---|---|
-| [Dashboard](docs/dashboard.md) | Each page, where data is kept, and how it compares with BloodHound CE |
-| [Usage](docs/usage.md) | Installation, input sources, reports, AI, every command-line flag |
-| [Analysis and remediation](docs/analysis.md) | Detections, exposure, attack paths, fix options, status tracking, retests |
-| [Fix script](docs/fix-script.md) | What it changes, its safety checks and its limits |
-| [Effort ratings](docs/effort.md) | The rules behind Low, Medium and High |
-| [Architecture](docs/ARCHITECTURE.md) | Code structure, Python API, tests |
-| [Lab and CTF helpers](docs/lab-helpers.md) | Optional extras for labs and authorized testing |
+| [Dashboard](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/dashboard.md) | Each page, where data is kept, and how it compares with BloodHound CE |
+| [Usage](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/usage.md) | Installation, input sources, reports, AI, every command-line flag |
+| [Analysis and remediation](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/analysis.md) | Detections, exposure, attack paths, fix options, status tracking, retests |
+| [Fix script](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/fix-script.md) | What it changes, its safety checks and its limits |
+| [Effort ratings](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/effort.md) | The rules behind Low, Medium and High |
+| [Architecture](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/ARCHITECTURE.md) | Code structure, Python API, tests |
+| [Lab and CTF helpers](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/lab-helpers.md) | Optional extras for labs and authorized testing |
 
 ## Limits
 
@@ -104,7 +105,7 @@ add an API key, and `--ai-redact` masks names before anything is sent.
   route in the imported data.
 - Active Directory only: Entra ID and Azure are not supported yet.
 - Some techniques are not modeled yet, such as trust attacks and ADCS ESC9 and
-  ESC10. The [analysis guide](docs/analysis.md#domain-exposure) lists them, and
+  ESC10. The [analysis guide](https://github.com/Omar-tamerr/HorusEye/blob/main/docs/analysis.md#domain-exposure) lists them, and
   so does every report.
 - The fix script has been tested against a simulated directory, not a live
   domain. Try it in a lab first.
@@ -112,9 +113,9 @@ add an API key, and `--ai-redact` masks names before anything is sent.
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Start with
-[CONTRIBUTING.md](CONTRIBUTING.md), or open an
+[CONTRIBUTING.md](https://github.com/Omar-tamerr/HorusEye/blob/main/CONTRIBUTING.md), or open an
 [issue](https://github.com/Omar-tamerr/HorusEye/issues). To report a
-vulnerability, see [SECURITY.md](SECURITY.md).
+vulnerability, see [SECURITY.md](https://github.com/Omar-tamerr/HorusEye/blob/main/SECURITY.md).
 
 If HorusEye is useful to you, a star helps other people find it.
 

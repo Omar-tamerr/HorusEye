@@ -21,7 +21,13 @@ changes, MINOR for backward-compatible features, PATCH for fixes.
 8. **Commit & tag** — commit the release docs, then
    `git tag -a vX.Y.Z -m "…"` and push the tag.
 9. **GitHub release** — paste the CHANGELOG section as the release notes.
-10. **Website** — the landing site lives in `docs/` (`index.html`, `assets/`,
+10. **PyPI**: publishing the GitHub release runs `.github/workflows/publish.yml`,
+    which tests the built package and uploads it. It uses PyPI trusted
+    publishing, so there is no token to store. Set it up once at
+    <https://pypi.org/manage/account/publishing/>: project `horuseye`, owner
+    `Omar-tamerr`, repository `HorusEye`, workflow `publish.yml`, environment
+    `pypi`.
+11. **Website** — the landing site lives in `docs/` (`index.html`, `assets/`,
     `demo.html`). Enable it once under **Settings → Pages → Source: `main` /
     `/docs`**; it publishes to `https://omar-tamerr.github.io/HorusEye/`. When the
     explorer or the example data changes, rebuild the live demo with
