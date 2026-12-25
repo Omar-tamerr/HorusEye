@@ -39,18 +39,44 @@ class _Quiet:
         pass
 
 
+_IO = threading.Lock()              # a file is never read while this process replaces it
+
+
+def _unlocked(action, tries: int = 20, wait: float = 0.05):
+    """Run a file action. Windows refuses it for a moment while another thread
+    or a virus scanner has the file open, so wait up to a second and try again."""
+    for n in range(tries):
+        try:
+            with _IO:
+                return action()
+        except PermissionError:
+            if n == tries - 1:
+                raise
+        time.sleep(wait)
+
+
 def _write_json(path: str, doc) -> None:
     tmp = f"{path}.{secrets.token_hex(4)}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+    try:
+        _unlocked(lambda: os.replace(tmp, path))
+    except PermissionError:
+        os.remove(tmp)
+        raise StoreError(f"Couldn't save {os.path.basename(path)}: another program has it open. Try again.")
 
 
 def _read_json(path: str) -> Optional[Dict]:
-    try:
+    """The document, or None if it is missing or damaged. A file that stays
+    locked is an error, not "missing": saving over it would lose what it holds."""
+    def read():
         with open(path, encoding="utf-8") as fh:
-            doc = json.load(fh)
+            return json.load(fh)
+    try:
+        doc = _unlocked(read)
         return doc if isinstance(doc, dict) else None
+    except PermissionError:
+        raise StoreError(f"Couldn't read {os.path.basename(path)}: another program has it open. Try again.")
     except (OSError, ValueError):
         return None
 

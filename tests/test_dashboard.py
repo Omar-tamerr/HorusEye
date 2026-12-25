@@ -428,3 +428,69 @@ def test_closed_browser_connections_are_not_printed(tmp_path, capsys):
             assert bool(capsys.readouterr().err) is printed
     finally:
         srv.server_close()
+
+
+# ── Files that Windows locks for a moment ────────────────────────────────────
+def _locked(monkeypatch, target, times):
+    """Refuse the first ``times`` calls, as Windows does while a file is in use."""
+    from horuseye.dashboard import store as mod
+    real, left = getattr(target, "replace") if target is mod.os else open, [times]
+
+    def call(*a, **k):
+        if left[0] > 0 and (target is mod.os or "w" not in (a[1] if len(a) > 1 else k.get("mode", "r"))):
+            left[0] -= 1
+            raise PermissionError(13, "The process cannot access the file")
+        return real(*a, **k)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    if target is mod.os:
+        monkeypatch.setattr(mod.os, "replace", call)
+    else:
+        monkeypatch.setattr(mod, "open", call, raising=False)
+
+
+def test_a_briefly_locked_file_is_read_and_saved(tmp_path, monkeypatch):
+    from horuseye.dashboard import store as mod
+    s = mod.Store(str(tmp_path))
+    cid = s.create("x")
+    _locked(monkeypatch, mod, 3)
+    assert s.meta(cid)["name"] == "x"
+    _locked(monkeypatch, mod.os, 3)
+    s.update(cid, name="y")
+    assert s.meta(cid)["name"] == "y"
+
+
+def test_a_file_that_stays_locked_never_costs_the_saved_marks(tmp_path, monkeypatch):
+    from horuseye.dashboard import store as mod
+    s = mod.Store(str(tmp_path))
+    s.set_marks("CORP.LAB", owned=["BOB@CORP.LAB"])
+    with monkeypatch.context() as m:
+        _locked(m, mod, 10 ** 6)
+        with pytest.raises(mod.StoreError, match="another program has it open"):
+            s.set_marks("CORP.LAB", keep=["A->B"])
+    with monkeypatch.context() as m:
+        _locked(m, mod.os, 10 ** 6)
+        with pytest.raises(mod.StoreError, match="another program has it open"):
+            s.set_marks("CORP.LAB", keep=["A->B"])
+    assert s.marks("CORP.LAB")["owned"] == ["BOB@CORP.LAB"]
+    assert not [f for f in os.listdir(tmp_path / "domains") if f.endswith(".tmp")]
+
+
+def test_reading_while_saving_never_sees_a_missing_file(tmp_path):
+    from horuseye.dashboard import store as mod
+    s = mod.Store(str(tmp_path))
+    cid, errors = s.create("x"), []
+
+    def poll():
+        for _ in range(300):
+            try:
+                s.meta(cid)
+            except mod.StoreError as e:
+                errors.append(str(e))
+    threads = [threading.Thread(target=poll) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for i in range(150):
+        s.update(cid, name=str(i))
+    for t in threads:
+        t.join()
+    assert errors == []
