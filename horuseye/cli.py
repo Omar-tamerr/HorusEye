@@ -61,7 +61,7 @@ def print_banner():
         "[dim cyan]Auto-Exploit • Auto-Pivot • Auto-Persist • WinRM Privesc[/dim cyan]\n"
         "[dim cyan]Hash Cracking • Lateral Movement • LSASS Dump • Team Collab[/dim cyan]\n\n"
         "      [bold red]🇪🇬[/bold red]  [bold white]Made with ❤️  by Omar Tamer[/bold white]  [bold red]🇪🇬[/bold red]\n\n"
-        "  [dim]linkedin.com/in/omar-tamer-1a986b2a7[/dim]  [dim]•[/dim]  "
+        "  [dim]linkedin.com/in/omar-tamer-ot[/dim]  [dim]•[/dim]  "
         "[dim]medium.com/@OmarTamer0[/dim]  [dim]•[/dim]  "
         "[dim]omar-tamerr.github.io[/dim]",
         border_style="red", padding=(1, 8)

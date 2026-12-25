@@ -11,8 +11,10 @@ what would follow if one did fall, and keeps that answer separate:
 * how many users would then be exposed (every one, since any domain user can
   request the ticket);
 * which of them stay one password away after the exposure plan is applied. An
-  account that is itself Tier-0 always does: no permission change helps, only
-  its password or its SPN.
+  account that is itself Tier-0 always does: the plan cuts routes to Tier-0,
+  and this account is already there. Its fix starts with taking it out of the
+  Tier-0 group, since a strong password alone leaves a service running as a
+  domain admin.
 
 It reports facts that matter to an analyst (password age, never expires, RC4
 allowed) and no probability of cracking.
@@ -20,15 +22,69 @@ allowed) and no probability of cracking.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
-from horuseye.core.principals import norm
+from horuseye.core.principals import TIER0_GROUPS, norm, short as short_name
 
 FIX = {
     "kerberoast": ("Move {a} to a group Managed Service Account, or set a random password of 25 or "
                    "more characters. Remove the SPN if nothing uses it."),
     "asrep": "Turn Kerberos pre-authentication back on for {a}, then change its password.",
 }
+
+
+def tier0_groups_of(domain_data: Dict, name: str) -> List[str]:
+    """The groups to take ``name`` out of so it stops being Tier-0: those that
+    list it directly and are a Tier-0 group or lead into one. A nested one says
+    where it leads, e.g. ``SQL-OPS (which is in DOMAIN ADMINS)``."""
+    parents: Dict[str, Set[str]] = {}
+    label: Dict[str, str] = {}
+    for g in domain_data.get("groups") or []:
+        if isinstance(g, dict) and g.get("name"):
+            gn = norm(g["name"])
+            label.setdefault(gn, short_name(g["name"]))
+            for m in g.get("members") or []:
+                if isinstance(m, str):
+                    parents.setdefault(norm(m), set()).add(gn)
+    out = []
+    for direct in sorted(parents.get(norm(name), ())):
+        seen, queue = {direct}, [direct]
+        while queue:                                   # nearest Tier-0 group first
+            g = queue.pop(0)
+            if g in TIER0_GROUPS:
+                out.append(label[direct] if g == direct
+                           else f"{label[direct]} (which is in {label[g]})")
+                break
+            for p in sorted(parents.get(g, set()) - seen):
+                seen.add(p)
+                queue.append(p)
+    return out
+
+
+def _fix(domain_data: Dict, acc: Dict, tier0: bool) -> str:
+    """What to do about one account. One that is Tier-0 itself also needs its
+    privilege taken away, or the next weak password is the same problem."""
+    a, u, how = short_name(acc["name"]), acc["user"], acc["how"][0]
+    fix = FIX[how].format(a=a)
+    if not tier0:
+        return fix
+    if str(u.get("sid") or "").endswith("-500"):       # built-in Administrator: it stays an admin
+        return (f"{fix} {a} is the built-in Administrator: no service should run as it."
+                if how == "asrep" else
+                f"Remove the SPN from {a} and run the service under its own account: {a} is the "
+                f"built-in Administrator. Then change its password.")
+    groups = tier0_groups_of(domain_data, acc["name"])
+    clear = " Then clear its adminCount, which Active Directory leaves set." if u.get("admincount") else ""
+    if groups:
+        where = groups[0] if len(groups) == 1 else ", ".join(groups[:-1]) + " and " + groups[-1]
+        if how == "asrep":
+            return f"{fix} If a service uses it, also remove it from {where}.{clear}"
+        return (f"Remove {a} from {where} and give it only the rights its service needs "
+                f"(test with the service owner first).{clear} {fix}")
+    if u.get("admincount"):
+        return (f"{fix} Its adminCount is set but the data shows no Tier-0 group it is in: check "
+                f"whether it still needs admin rights, and clear adminCount if not.")
+    return f"{fix} It is treated as Tier-0: check whether it needs that much access."
 
 
 def _epoch(value) -> Optional[int]:
@@ -120,7 +176,6 @@ def if_cracked(domain_data: Dict, graph, exposure: Optional[Dict] = None,
             facts.append("never expires")
         if rc4 is not None:
             facts.append("RC4 allowed" if rc4 else "AES only")
-        short = acc["name"].split("@")[0]
         accounts.append({
             "account": acc["name"], "how": acc["how"], "tier0": tier0, "reaches_target": reaches,
             "hops": len(path) if reaches else None,
@@ -131,7 +186,7 @@ def if_cracked(domain_data: Dict, graph, exposure: Optional[Dict] = None,
             "facts": facts,
             "requested_by": ("anyone who can reach a domain controller" if "asrep" in acc["how"]
                              else "any domain user"),
-            "fix": FIX[acc["how"][0]].format(a=short),
+            "fix": _fix(domain_data, acc, tier0),
         })
     # Most urgent first: still there after the plan, then closest, then oldest password.
     accounts.sort(key=lambda a: (not a["reaches_target"], not a["after_plan"], a["hops"] or 0,

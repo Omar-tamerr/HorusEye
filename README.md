@@ -125,5 +125,5 @@ no liability for misuse.
 
 ## Author
 
-**Omar Tamer**, penetration tester, Egypt. [LinkedIn](https://www.linkedin.com/in/omar-tamer-1a986b2a7/) ·
+**Omar Tamer**, penetration tester, Egypt. [LinkedIn](https://www.linkedin.com/in/omar-tamer-ot/) ·
 [Medium](https://medium.com/@OmarTamer0) · [Portfolio](https://omar-tamerr.github.io/)

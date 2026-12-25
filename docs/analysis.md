@@ -123,8 +123,10 @@ question separately: **if this password fell, what then?**
   exposure plan is applied.
   ● SVC-SCCM@KARNAK.LAB is Tier-0 itself  still open after the plan
     Password is 9 years old, never expires, RC4 allowed. Ticket: any domain user.
-    ✂ Move SVC-SCCM to a group Managed Service Account, or set a random password of 25
-      or more characters. Remove the SPN if nothing uses it.
+    ✂ Remove SVC-SCCM from DOMAIN ADMINS and give it only the rights its service needs
+      (test with the service owner first). Then clear its adminCount, which Active
+      Directory leaves set. Move SVC-SCCM to a group Managed Service Account, or set a
+      random password of 25 or more characters. Remove the SPN if nothing uses it.
 ```
 
 It reports facts (password age, never expires, RC4 allowed) and no made-up

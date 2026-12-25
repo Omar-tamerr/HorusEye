@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- "If cracked" now tells you to take a service account out of its Tier-0 group
+  (named, also when it is nested), give it only the rights it needs and clear
+  its adminCount. Before, it only talked about the password, which leaves the
+  service running as a domain admin.
+- The LinkedIn link in the README, the website and the banner.
+
 ## [3.0.0] - 2026-12-25
 
 HorusEye gets a dashboard: `horuseye dashboard`, drop a SharpHound zip, done.

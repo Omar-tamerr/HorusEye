@@ -11,7 +11,7 @@ import pytest
 
 from horuseye import api
 from horuseye.core import history
-from horuseye.core.crack import if_cracked, roastable_accounts, summary
+from horuseye.core.crack import if_cracked, roastable_accounts, summary, tier0_groups_of
 from horuseye.core.effort import LEVELS
 from horuseye.core.graph import AttackGraph
 from horuseye.reports.explorer import build_explorer
@@ -52,7 +52,7 @@ def test_accounts_that_lead_to_tier0_and_what_the_plan_leaves():
     c = _cracked(data)
     by = {a["account"].split("@")[0]: a for a in c["accounts"]}
     assert (c["roastable"], c["reaching"], c["after_plan"]) == (4, 2, 1)
-    assert by["SVC-DA"]["tier0"] and by["SVC-DA"]["after_plan"]      # no permission change helps
+    assert by["SVC-DA"]["tier0"] and by["SVC-DA"]["after_plan"]      # the plan cuts routes; it is already there
     dcs = by["SVC-DCS"]
     assert dcs["hops"] == 1 and not dcs["after_plan"] and dcs["route"][0]["type"] == "DCSync"
     assert dcs["facts"] == ["password is 9 years old", "never expires", "RC4 allowed"]
@@ -76,6 +76,44 @@ def test_roastable_leaves_out_what_cannot_be_cracked():
 def test_password_age_is_only_claimed_when_known(value, text):
     c = _cracked(_data(users=[_u("SVC", hasspn=True, pwdlastset=value)]))
     assert c["accounts"][0]["facts"] == [text]
+
+
+def _fix_for(user, groups=()):
+    c = _cracked(_data(users=[user], groups=list(groups), acls=[]))
+    return c["accounts"][0]["fix"]
+
+
+def test_a_tier0_service_account_is_told_to_leave_its_group_first():
+    da = {"name": "DOMAIN ADMINS@CORP.LAB", "admincount": True, "members": ["SVC@CORP.LAB"]}
+    fix = _fix_for(_u("SVC", hasspn=True, admincount=True), [da])
+    assert fix.startswith("Remove SVC from DOMAIN ADMINS and give it only the rights its service needs")
+    assert fix.index("clear its adminCount") < fix.index("group Managed Service Account")
+    k = api.if_cracked(_karnak(), collected="2026-12-25")["accounts"][0]
+    assert k["account"].startswith("SVC-SCCM") and k["fix"].startswith("Remove SVC-SCCM from DOMAIN ADMINS")
+
+
+def test_tier0_groups_are_found_through_nesting_and_loops():
+    data = {"groups": [
+        {"name": "DOMAIN ADMINS@CORP.LAB", "members": ["SQL-OPS@CORP.LAB"]},
+        {"name": "SQL-OPS@CORP.LAB", "members": ["SVC@CORP.LAB", "LOOP@CORP.LAB"]},
+        {"name": "LOOP@CORP.LAB", "members": ["SQL-OPS@CORP.LAB"]},
+        {"name": "BACKUP OPERATORS@CORP.LAB", "members": ["SVC@CORP.LAB"]},
+        {"name": "STAFF@CORP.LAB", "members": ["SVC@CORP.LAB", None]}, None]}
+    assert tier0_groups_of(data, "SVC@CORP.LAB") == ["BACKUP OPERATORS", "SQL-OPS (which is in DOMAIN ADMINS)"]
+    assert tier0_groups_of(data, "BOB@CORP.LAB") == [] == tier0_groups_of({}, "SVC")
+
+
+def test_other_accounts_are_not_told_to_leave_a_group():
+    # Not Tier-0, no known group, and the built-in Administrator.
+    assert _fix_for(_u("SVC", hasspn=True)).startswith("Move SVC to a group Managed Service Account")
+    unknown = _fix_for(_u("SVC", hasspn=True, admincount=True))
+    assert unknown.startswith("Move SVC") and "shows no Tier-0 group" in unknown
+    da = {"name": "DOMAIN ADMINS@CORP.LAB", "members": ["ADMINISTRATOR@CORP.LAB", "OLD@CORP.LAB"]}
+    builtin = _fix_for(_u("ADMINISTRATOR", hasspn=True, admincount=True, sid="S-1-5-21-1-2-3-500"), [da])
+    assert builtin.startswith("Remove the SPN from ADMINISTRATOR") and "DOMAIN ADMINS" not in builtin
+    # Pre-authentication first: that closes it today for a person's account too.
+    asrep = _fix_for(_u("OLD", dontreqpreauth=True), [da])
+    assert asrep.startswith("Turn Kerberos pre-authentication back on") and "remove it from DOMAIN ADMINS" in asrep
 
 
 def test_roasting_never_changes_exposure():
