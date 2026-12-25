@@ -14,12 +14,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python-version: ["3.8", "3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
+        include:
+          # Python 3.8 is not built for newer Ubuntu images.
+          - os: ubuntu-24.04
+            python-version: "3.8"
         exclude:
           # Trim the matrix: one Python on Windows is enough to guard the
           # console-encoding regression; Linux covers the version spread.
-          - os: windows-latest
-            python-version: "3.8"
           - os: windows-latest
             python-version: "3.11"
           - os: windows-latest
